@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oficina Ipê · Versão inicial</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f5f5ed; color: #18382e; font: 17px system-ui, sans-serif; }
+  header { background: #17392e; color: white; padding: 20px max(20px, calc((100% - 720px)/2)); white-space: nowrap; }
+  main { max-width: 760px; margin: 48px auto; padding: 0 20px; }
+  article { background: white; border-radius: 16px; padding: 26px; border: 1px solid #dedfd4; }
+  a { color: #245c44; }
+  button { background: #21563f; color: white; padding: 11px 16px; border: 0; border-radius: 8px; font: inherit; cursor: pointer; }
+  textarea { display: block; width: 100%; min-height: 110px; margin: 8px 0 12px; padding: 10px; font: inherit; }
+  .note { color: #4b6458; }
+</style>
+<header><strong>Oficina Ipê</strong> · Versão inicial</header>
+<main>
+  <p class="note">Demonstração fictícia · Oficina, cliente e incidente simulados</p>
+  <div id="screen"></div>
+</main>
+<script>
+  const key = "oficina-ipe:before:1042";
+  const screen = document.getElementById("screen");
+  const initialOrder = { started: false, work: "", startedAt: null };
+
+  function readOrder() {
+    const saved = localStorage.getItem(key);
+    return saved ? JSON.parse(saved) : initialOrder;
+  }
+
+  function saveOrder(order) {
+    localStorage.setItem(key, JSON.stringify(order));
+    render();
+  }
+
+  function render() {
+    const order = readOrder();
+    const status = order.started ? "Em atendimento" : "Aberta";
+    if (location.hash !== "#os-1042") {
+      screen.innerHTML = '<h1>Ordens de serviço</h1><article><a href="#os-1042"><strong>OS 1042</strong> · Papelaria Horizonte</a><p>Impressora laser · ' + status + '</p></article>';
+      return;
+    }
+    screen.innerHTML = '<p><a href="#">← Ordens de serviço</a></p><article><h1>OS 1042</h1><p><strong>Papelaria Horizonte</strong> · Impressora laser</p><p>O papel trava na segunda página</p><p><strong id="status">' + status + '</strong></p>' +
+      (order.started
+        ? '<p>Rafael Nunes · <time></time></p><label for="work">Serviço executado</label><textarea id="work"></textarea><button id="save">Salvar andamento</button><p id="feedback" role="status"></p>'
+        : '<button id="start">Iniciar atendimento</button>') + '</article>';
+    if (order.started) {
+      const work = document.getElementById("work");
+      work.value = order.work;
+      screen.querySelector("time").textContent = new Date(order.startedAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
+      document.getElementById("save").onclick = () => {
+        saveOrder({ ...order, work: work.value.trim() });
+        document.getElementById("feedback").textContent = "Andamento salvo neste navegador.";
+      };
+    } else {
+      document.getElementById("start").onclick = () => saveOrder({
+        ...order, started: true, startedAt: new Date().toISOString(),
+      });
+    }
+  }
+
+  window.addEventListener("hashchange", render);
+  render();
+</script>
