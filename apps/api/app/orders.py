@@ -2,11 +2,12 @@ from collections.abc import Iterator
 from typing import Annotated
 
 import psycopg
-from fastapi import APIRouter, Depends, Path
+from fastapi import APIRouter, Depends, Path, Query, Response
 from psycopg import sql
 from psycopg.rows import dict_row
 
-from app.config import Settings, get_settings
+from app.auth import DemoRoute
+from app.config import Config
 from app.db import CONNECT_TIMEOUT_SECONDS
 from app.errors import OrderError
 from app.schemas import (
@@ -19,7 +20,7 @@ from app.schemas import (
     Status,
 )
 
-router = APIRouter(prefix="/api/orders", tags=["orders"])
+router = APIRouter(prefix="/api/orders", tags=["orders"], route_class=DemoRoute)
 SUMMARY = "number, customer_name, equipment, reported_issue, status, updated_at"
 DETAIL = (
     SUMMARY
@@ -31,7 +32,7 @@ DETAIL = (
 )
 
 
-def connection(settings: Annotated[Settings, Depends(get_settings)]) -> Iterator:
+def connection(settings: Config) -> Iterator:
     with psycopg.connect(
         settings.database_url, row_factory=dict_row, connect_timeout=CONNECT_TIMEOUT_SECONDS
     ) as conn:
@@ -49,10 +50,12 @@ def existing(row):
     return row
 
 
-def check_edit(conn, number: int, version: int, allowed: Status) -> None:
+def check_edit(conn, number: int, version: int, allowed: Status) -> dict:
     row = existing(
         conn.execute(
-            "SELECT status, version FROM service_orders WHERE number = %s FOR UPDATE", (number,)
+            """SELECT status, version, photo_bytes IS NOT NULL AS has_photo
+               FROM service_orders WHERE number = %s FOR UPDATE""",
+            (number,),
         ).fetchone()
     )
     if row["version"] != version:
@@ -63,6 +66,7 @@ def check_edit(conn, number: int, version: int, allowed: Status) -> None:
             "in_progress": "Only an order in progress can be edited.",
         }
         raise OrderError(409, messages[allowed])
+    return row
 
 
 def update_order(conn, number: int, fields: dict, *, timestamp: str | None = None):
@@ -80,17 +84,39 @@ def update_order(conn, number: int, fields: dict, *, timestamp: str | None = Non
 
 
 @router.get("", response_model=list[OrderSummary])
-def list_orders(conn: Database, status: Status | None = None):
-    query = f"SELECT {SUMMARY} FROM service_orders"
-    args = ()
-    if status is not None:
-        query += " WHERE status = %s"
-        args = (status,)
-    return conn.execute(query + " ORDER BY updated_at DESC, number DESC", args).fetchall()
+def list_orders(
+    conn: Database,
+    response: Response,
+    status: Status | None = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+):
+    # One snapshot supplies both the page and its total, even beyond the last row.
+    rows = conn.execute(
+        f"""
+        WITH filtered AS (
+            SELECT {SUMMARY} FROM service_orders WHERE (%s::text IS NULL OR status = %s)
+        ), page AS (
+            SELECT * FROM filtered ORDER BY updated_at DESC, number DESC LIMIT %s OFFSET %s
+        )
+        SELECT totals.total, page.* FROM (SELECT count(*) AS total FROM filtered) totals
+        LEFT JOIN page ON true ORDER BY page.updated_at DESC, page.number DESC
+    """,
+        (status, status, limit, min(offset, 2**63 - 1)),
+    ).fetchall()
+    response.headers["X-Total-Count"] = str(rows[0]["total"])
+    response.headers["Cache-Control"] = "no-store"
+    return [row for row in rows if row["number"] is not None]
 
 
 @router.post("", response_model=OrderDetail, status_code=201)
-def create_order(body: CreateOrder, conn: Database):
+def create_order(body: CreateOrder, conn: Database, settings: Config):
+    conn.execute("SELECT pg_advisory_xact_lock(10420002)")
+    if (
+        conn.execute("SELECT count(*) AS total FROM service_orders").fetchone()["total"]
+        >= settings.max_orders
+    ):
+        raise OrderError(409, "The demo order limit has been reached. Demo records reset daily.")
     return conn.execute(
         f"""INSERT INTO service_orders (customer_name, equipment, reported_issue)
             VALUES (%s, %s, %s) RETURNING {DETAIL}""",

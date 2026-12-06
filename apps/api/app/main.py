@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
+from app.auth import router as auth_router
 from app.config import Settings, get_settings
 from app.db import ping
 from app.errors import OrderError, order_error_response, validation_response
@@ -34,6 +35,7 @@ class HealthResponse(BaseModel):
     database: Literal["ok", "unavailable"]
 
 
+@app.get("/api/health", responses={503: {"model": HealthResponse}})
 @app.get("/health", responses={503: {"model": HealthResponse}})
 def health(settings: Annotated[Settings, Depends(get_settings)]) -> HealthResponse:
     try:
@@ -56,4 +58,5 @@ async def database_error(_request: Request, error: psycopg.Error) -> JSONRespons
 
 app.add_exception_handler(OrderError, order_error_response)
 app.add_exception_handler(RequestValidationError, validation_response)
+app.include_router(auth_router)
 app.include_router(router)

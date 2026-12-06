@@ -11,12 +11,14 @@ from pypdf import PdfReader
 from app.main import app
 from app.orders import connection
 from app.report import make_report
+from tests.conftest import login
 
 
 @pytest.fixture
 def client():
     app.dependency_overrides[connection] = lambda: None
     with TestClient(app) as client:
+        login(client, "technician")
         yield client
     app.dependency_overrides.pop(connection)
 
@@ -51,12 +53,15 @@ def test_order_number_bounds(client, number):
         ("GET", "/report.pdf", {}),
     ]
     for method, suffix, kwargs in requests:
+        if suffix == "/report.pdf":
+            login(client, "reception")
         response = client.request(method, base + suffix, **kwargs)
         assert response.status_code == 422
         assert "number" in response.json()["fields"]
 
 
 def test_blank_issue_returns_field_error(client):
+    login(client, "reception")
     response = client.post(
         "/api/orders",
         json={"customer_name": "A", "equipment": "B", "reported_issue": " \n\t "},
@@ -135,7 +140,7 @@ def test_valid_photo_reaches_mutation(client, monkeypatch, format_):
         "completed_at": None,
         "version": 3,
     }
-    monkeypatch.setattr(order_files, "check_edit", lambda *args: None)
+    monkeypatch.setattr(order_files, "check_edit", lambda *args: {"has_photo": True})
 
     def update(_conn, number, fields):
         assert number == 1042

@@ -64,10 +64,9 @@ def reset(database_url: str) -> None:
         # Restart the owned sequence at 1043 in the same transaction as the demo rows.
         connection.execute("TRUNCATE service_orders RESTART IDENTITY")
         insert_demo_orders(connection)
-        if connection.execute("SELECT to_regclass('rate_limits')").fetchone()[0] is not None:
-            connection.execute("""
-                DELETE FROM rate_limits WHERE window_start <= now() - interval '1 minute'
-            """)
+        connection.execute(
+            "DELETE FROM rate_limits WHERE window_start <= now() - interval '1 minute'"
+        )
 
 
 if __name__ == "__main__":

@@ -11,6 +11,7 @@ from pypdf import PdfReader
 from app.config import get_settings
 from app.main import app
 from app.manage import migrate, reset, seed
+from tests.conftest import login
 
 CREATE = {
     "customer_name": "  Horizon Stationery  ",
@@ -26,12 +27,14 @@ LONG_ISSUE = "\n".join(["The paper jams on the second page. Restarting does not 
 
 
 def create(api, **values):
+    login(api, "reception")
     result = api.post("/api/orders", json={**CREATE, **values})
     assert result.status_code == 201, result.text
     return result.json()
 
 
 def start(api, order):
+    login(api, "technician")
     result = api.post(
         f"/api/orders/{order['number']}/start",
         json={"version": order["version"], "technician_name": " Rafael Nunes "},
@@ -79,15 +82,18 @@ def test_migrate_seed_and_create(api, database_url):
 def test_startup_seeds_only_an_empty_database(database_url, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", database_url)
     with TestClient(app) as client:
+        login(client, "reception")
         assert client.get("/api/orders").json() == []
     monkeypatch.setenv("SEED_ON_EMPTY", "true")
     get_settings.cache_clear()
     with TestClient(app) as client:
+        login(client, "reception")
         assert len(client.get("/api/orders").json()) == 3
         started = start(client, client.get("/api/orders/1042").json())
     with psycopg.connect(database_url) as conn:
         conn.execute("DELETE FROM service_orders WHERE number = 1040")
     with TestClient(app) as restarted:
+        login(restarted, "reception")
         assert restarted.get("/api/orders/1040").status_code == 404
         assert restarted.get("/api/orders/1042").json() == started
 
@@ -97,9 +103,6 @@ def test_reset_restores_orders_sequence_and_active_rate_limits(api, database_url
     start(api, api.get("/api/orders/1042").json())
     assert create(api)["number"] == 1043
     with psycopg.connect(database_url) as conn:
-        conn.execute("""CREATE TABLE rate_limits (
-            bucket text PRIMARY KEY, window_start timestamptz NOT NULL, count integer NOT NULL
-        )""")
         conn.execute("""INSERT INTO rate_limits VALUES
             ('recent', now(), 2), ('expired', now() - interval '2 minutes', 3)""")
     reset(database_url)
@@ -130,6 +133,7 @@ def test_state_rules_and_pdf(api):
     number = order["number"]
     path = f"/api/orders/{number}"
     assert api.get(path + "/report.pdf").status_code == 409
+    login(api, "technician")
     assert api.post(path + "/complete", json={**COMPLETE, "version": 1}).status_code == 409
     assert api.patch(path, json={"work_performed": "Open", "version": 1}).status_code == 409
     assert api.get(path).json() == order
@@ -160,6 +164,7 @@ def test_state_rules_and_pdf(api):
     assert order["completed_at"] and order["status"] == "completed" and order["version"] == 4
     assert api.patch(path, json={"work_performed": "New notes", "version": 4}).status_code == 409
     assert api.get(path).json() == order
+    login(api, "reception")
     response = api.get(path + "/report.pdf")
     assert response.status_code == 200
     assert response.headers["content-type"] == "application/pdf"
@@ -231,11 +236,13 @@ def test_photo_replacement_and_completed_state(api):
     assert upload(replacement, 3).json()["version"] == 4
     assert api.post(path + "/complete", json={**COMPLETE, "version": 3}).status_code == 409
     assert api.post(path + "/complete", json={**COMPLETE, "version": 4}).status_code == 200
+    login(api, "reception")
     report = api.get(path + "/report.pdf")
     assert report.status_code == 200
     pdf = PdfReader(BytesIO(report.content))
     (photo_page,) = [page for page in pdf.pages if list(page.images)]
     assert "Order photo" in photo_page.extract_text()
     assert photo_page.images[0].image.convert("RGB").getpixel((0, 0)) == (0, 0, 255)
+    login(api, "technician")
     assert upload(original, 5).status_code == 409
     assert Image.open(BytesIO(api.get(photo_path).content)).getpixel((0, 0)) == (0, 0, 255)

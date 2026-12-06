@@ -16,17 +16,25 @@ FIELD_MESSAGES = {
 
 
 class OrderError(Exception):
-    def __init__(self, status: int, message: str, fields: dict[str, str] | None = None):
+    def __init__(
+        self,
+        status: int,
+        message: str,
+        fields: dict[str, str] | None = None,
+        *,
+        headers: dict[str, str] | None = None,
+    ):
         self.status = status
         self.message = message
         self.fields = fields
+        self.headers = headers
 
 
 async def order_error_response(_request: Request, error: OrderError) -> JSONResponse:
     content = {"message": error.message}
     if error.fields:
         content["fields"] = error.fields
-    return JSONResponse(status_code=error.status, content=content)
+    return JSONResponse(status_code=error.status, content=content, headers=error.headers)
 
 
 async def validation_response(_request: Request, error: RequestValidationError) -> JSONResponse:

@@ -27,6 +27,13 @@ jobs:
           --health-cmd "pg_isready -U workshop -d workshop_test"
           --health-interval 3s --health-timeout 3s --health-retries 20
     env:
+      COOKIE_SECURE: "false"
+      TRUST_PROXY: "false"
+      ALLOWED_ORIGINS: ""
+      MAX_ORDERS: "50"
+      MAX_PHOTOS: "20"
+      RATE_LIMIT_ENABLED: "true"
+      SEED_ON_EMPTY: "false"
       TEST_DATABASE_URL: postgresql://workshop:workshop_ci@127.0.0.1:5432/workshop_test
     steps:
       - uses: actions/checkout@v7
@@ -35,6 +42,8 @@ jobs:
           version: "0.13.13"
           enable-cache: true
           cache-dependency-glob: apps/api/uv.lock
+      - name: Generate an ephemeral session key
+        run: python -c 'import secrets; print("SESSION_SECRET=" + secrets.token_hex(32))' >> "$GITHUB_ENV"
       - name: Install dependencies
         run: uv sync --locked
       - name: Check Python

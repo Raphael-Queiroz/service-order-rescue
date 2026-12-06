@@ -11,6 +11,7 @@ Start Docker Desktop and wait for the engine to become available. Run the comman
     'POSTGRES_USER=workshop'
     "POSTGRES_PASSWORD=$([guid]::NewGuid().ToString('N'))"
     'POSTGRES_DB=workshop'
+    "SESSION_SECRET=$([guid]::NewGuid().ToString('N'))$([guid]::NewGuid().ToString('N'))"
     'WEB_BIND_IP=127.0.0.1'
 ) | Set-Content -LiteralPath .env -Encoding ascii
 ```
@@ -22,7 +23,7 @@ docker compose exec -T api python -m app.manage seed
 
 Open [the order list](http://localhost:3000) or [order #1042](http://localhost:3000/orders/1042). The API applies migrations at startup. The separate seed command can run repeatedly and preserves edits to order #1042. [API and database health](http://localhost:3000/api/health) is served through the same origin.
 
-For a phone on a trusted local network, set `WEB_BIND_IP=0.0.0.0` in `.env` and rerun `docker compose up -d --wait`. Open `http://<computer-LAN-IP>:3000` on the phone. The firewall must allow the incoming connection.
+For a phone on a trusted local network, set `WEB_BIND_IP=0.0.0.0` and include the phone-facing web origin in `ALLOWED_ORIGINS` in `.env`, then rerun `docker compose up -d --wait`. Open `http://<computer-LAN-IP>:3000` on the phone. The firewall must allow the incoming connection.
 
 For a clean rehearsal after completing order #1042, run `docker compose stop` and use a new Compose project name for both commands, such as `docker compose -p service-order-rehearsal up --build -d --wait` and `docker compose -p service-order-rehearsal exec -T api python -m app.manage seed`. The original volume remains available.
 

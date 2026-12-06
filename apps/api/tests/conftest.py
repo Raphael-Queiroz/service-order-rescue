@@ -1,4 +1,5 @@
 import os
+import secrets
 from uuid import uuid4
 
 import psycopg
@@ -19,6 +20,8 @@ def pytest_addoption(parser):
 @pytest.fixture(autouse=True)
 def isolated_settings(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "postgresql://test-host/test-db")
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "false")
+    monkeypatch.setenv("SESSION_SECRET", secrets.token_urlsafe(32))
     monkeypatch.delenv("SEED_ON_EMPTY", raising=False)
     get_settings.cache_clear()
     yield
@@ -43,8 +46,14 @@ def database_url(request):
             admin.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
 
 
+def login(client, role):
+    response = client.post("/api/auth/login", json={"role": role})
+    assert response.status_code == 200 and response.json() == {"role": role}
+
+
 @pytest.fixture
 def api(database_url, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", database_url)
     with TestClient(app) as client:
+        login(client, "reception")
         yield client

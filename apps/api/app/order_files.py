@@ -2,6 +2,7 @@ from typing import Annotated
 
 from fastapi import Depends, Response
 
+from app.config import Config
 from app.errors import OrderError
 from app.orders import DETAIL, Database, OrderNumber, check_edit, existing, router, update_order
 from app.photo import MAX_FORM_BYTES, PhotoUpload, read_photo
@@ -11,9 +12,21 @@ from app.schemas import OrderDetail
 
 @router.put("/{number}/photo", response_model=OrderDetail, max_body_size=MAX_FORM_BYTES)
 def put_photo(
-    number: OrderNumber, photo: Annotated[PhotoUpload, Depends(read_photo)], conn: Database
+    number: OrderNumber,
+    photo: Annotated[PhotoUpload, Depends(read_photo)],
+    conn: Database,
+    settings: Config,
 ):
-    check_edit(conn, number, photo.version, "in_progress")
+    row = check_edit(conn, number, photo.version, "in_progress")
+    if not row["has_photo"]:
+        conn.execute("SELECT pg_advisory_xact_lock(10420003)")
+        total = conn.execute(
+            "SELECT count(*) AS total FROM service_orders WHERE photo_bytes IS NOT NULL"
+        ).fetchone()["total"]
+        if total >= settings.max_photos:
+            raise OrderError(
+                409, "The demo photo limit has been reached. Demo records reset daily."
+            )
     return update_order(
         conn, number, {"photo_bytes": photo.data, "photo_content_type": photo.content_type}
     )
