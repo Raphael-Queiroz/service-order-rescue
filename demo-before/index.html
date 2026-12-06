@@ -1,28 +1,49 @@
 <!doctype html>
-<html lang="en-US">
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ipe Repair Workshop · Browser-only demo</title>
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; background: #f5f5ed; color: #18382e; font: 17px system-ui, sans-serif; }
-  header { background: #17392e; color: white; padding: 20px max(20px, calc((100% - 720px)/2)); white-space: nowrap; }
-  main { max-width: 760px; margin: 48px auto; padding: 0 20px; }
-  article { background: white; border-radius: 16px; padding: 26px; border: 1px solid #dedfd4; }
+  body { margin: 0; background: #f5f5ed; color: #18382e; font: 17px/1.45 system-ui, sans-serif; }
+  .banner {
+    background: #fff8e6; color: #3a2d13; border-bottom: 1px solid #e0cfa6;
+    padding: 12px max(16px, calc((100% - 760px)/2));
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 10px 16px; font-size: 14px; line-height: 1.4;
+  }
+  .banner p { margin: 0; max-width: 64ch; }
+  .banner code { font-family: Consolas, "Courier New", monospace; font-size: 13px; background: #f3e7c9; padding: 1px 4px; border-radius: 3px; }
+  .reset-btn {
+    background: transparent; color: #3a2d13; border: 1px solid #b6a47b; border-radius: 6px;
+    min-height: 44px; padding: 7px 11px; font: 600 13px/1.2 system-ui, sans-serif; cursor: pointer;
+  }
+  .reset-btn:hover { background: #f5ebd2; text-decoration: underline; }
+  header { background: #17392e; color: white; padding: 18px max(16px, calc((100% - 760px)/2)); }
+  main { max-width: 760px; margin: 32px auto 48px; padding: 0 16px; }
+  article { background: white; border-radius: 16px; padding: 24px; border: 1px solid #dedfd4; }
   a { color: #245c44; }
-  button { background: #21563f; color: white; padding: 11px 16px; border: 0; border-radius: 8px; font: inherit; cursor: pointer; }
-  textarea { display: block; width: 100%; min-height: 110px; margin: 8px 0 12px; padding: 10px; font: inherit; }
-  .note { color: #4b6458; }
+  button.action { background: #21563f; color: white; min-height: 44px; padding: 10px 16px; border: 0; border-radius: 8px; font: 600 16px/1.2 system-ui, sans-serif; cursor: pointer; }
+  textarea { display: block; width: 100%; min-height: 110px; margin: 8px 0 12px; padding: 10px; border: 1px solid #b8c2bc; border-radius: 8px; font: inherit; }
+  .note { color: #4b6458; font-size: 15px; }
+  #reset-status:empty { display: none; }
+  #reset-status { color: #21563f; font-size: 14px; }
 </style>
+<aside class="banner" aria-label="Prototype limitation notice">
+  <p><strong>Before snapshot — Browser-only prototype.</strong> Data is saved only in this browser's <code>localStorage</code>. Open this URL in another browser profile to see why Reception never receives Technician updates.</p>
+  <button type="button" id="reset-demo" class="reset-btn">Reset local demo</button>
+</aside>
 <header><strong>Ipe Repair Workshop</strong> · Browser-only demo</header>
 <main>
   <p class="note">The workshop, customer and service record are fictional.</p>
+  <p id="reset-status" role="status"></p>
   <div id="screen"></div>
 </main>
 <script>
-  // Keep the original storage key so saved work survives the translation.
-  const key = "oficina-ipe:before:1042";
+  const key = "ipe-workshop:before:1042";
+  const legacyKey = "oficina-ipe:before:1042";
   const screen = document.getElementById("screen");
+  const resetStatus = document.getElementById("reset-status");
   const initialOrder = { started: false, work: "", startedAt: null };
 
   function readOrder() {
@@ -31,6 +52,7 @@
   }
 
   function saveOrder(order) {
+    resetStatus.textContent = "";
     localStorage.setItem(key, JSON.stringify(order));
     render();
   }
@@ -44,15 +66,15 @@
     }
     screen.innerHTML = '<p><a href="#">← Service orders</a></p><article><h1>Order #1042</h1><p><strong>Horizon Stationery</strong> · Laser printer</p><p>The paper jams on the second page.</p><p><strong id="status">' + status + '</strong></p>' +
       (order.started
-        ? '<p>Rafael Nunes · <time></time></p><label for="work">Work performed</label><textarea id="work"></textarea><button id="save">Save progress</button><p id="feedback" role="status"></p>'
-        : '<button id="start">Start service</button>') + '</article>';
+        ? '<p>Rafael Nunes · <time></time></p><label for="work">Work performed</label><textarea id="work"></textarea><button type="button" id="save" class="action">Save progress</button><p id="feedback" role="status"></p>'
+        : '<button type="button" id="start" class="action">Start service</button>') + '</article>';
     if (order.started) {
       const work = document.getElementById("work");
       work.value = order.work;
       screen.querySelector("time").textContent = new Date(order.startedAt).toLocaleString("en-US", { timeZone: "America/Sao_Paulo" });
       document.getElementById("save").onclick = () => {
         saveOrder({ ...order, work: work.value.trim() });
-        document.getElementById("feedback").textContent = "Progress saved in this browser.";
+        document.getElementById("feedback").textContent = "Progress saved in this browser only.";
       };
     } else {
       document.getElementById("start").onclick = () => saveOrder({
@@ -60,6 +82,13 @@
       });
     }
   }
+
+  document.getElementById("reset-demo").onclick = () => {
+    localStorage.removeItem(key);
+    localStorage.removeItem(legacyKey);
+    resetStatus.textContent = "Local browser demo reset to Open.";
+    render();
+  };
 
   window.addEventListener("hashchange", render);
   render();
