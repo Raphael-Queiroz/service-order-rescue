@@ -28,7 +28,7 @@ def seed(database_url: str) -> None:
     with psycopg.connect(database_url, connect_timeout=CONNECT_TIMEOUT_SECONDS) as connection:
         connection.execute("""
             INSERT INTO service_orders (number, customer_name, equipment, reported_issue)
-            VALUES (1042, 'Papelaria Horizonte', 'Laser printer',
+            VALUES (1042, 'Horizon Stationery', 'Laser printer',
                     'The paper jams on the second page.')
             ON CONFLICT (number) DO NOTHING
         """)

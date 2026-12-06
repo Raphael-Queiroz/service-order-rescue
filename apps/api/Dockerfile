@@ -8,15 +8,12 @@ ENV UV_COMPILE_BYTECODE=1 \
 
 WORKDIR /app
 
-COPY pyproject.toml uv.lock requirements-media.txt ./
-RUN uv sync --frozen --no-dev --no-install-project \
-    && uv pip install -r requirements-media.txt
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-dev --no-install-project
 
 FROM builder AS test
 
-COPY requirements-test-media.txt ./
-RUN uv sync --frozen --inexact --no-install-project \
-    && uv pip install -r requirements-test-media.txt
+RUN uv sync --locked --no-install-project
 COPY app ./app
 COPY tests ./tests
 CMD ["/app/.venv/bin/pytest", "-q", "--require-postgres"]

@@ -38,5 +38,5 @@ def get_report(number: int, conn: Database):
     return Response(
         make_report(order),
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="OS-{number}.pdf"'},
+        headers={"Content-Disposition": f'attachment; filename="service-order-{number}.pdf"'},
     )

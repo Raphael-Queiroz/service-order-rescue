@@ -75,7 +75,7 @@ def make_report(order: dict) -> bytes:
         topMargin=78,
         bottomMargin=58,
         title=f"Service report #{number}",
-        author="Oficina Ipê",
+        author="Ipe Repair Workshop",
     )
 
     def page_frame(canvas, _doc):
@@ -84,7 +84,7 @@ def make_report(order: dict) -> bytes:
         canvas.rect(0, height - 54, width, 54, fill=1, stroke=0)
         canvas.setFillColor(ACCENT)
         canvas.setFont("Vera-Bold", 15)
-        canvas.drawString(MARGIN, height - 34, "Oficina Ipê")
+        canvas.drawString(MARGIN, height - 34, "Ipe Repair Workshop")
         canvas.setFillColor(colors.white)
         canvas.setFont("Vera", 10)
         canvas.drawRightString(width - MARGIN, height - 33, f"Order #{number}  |  Service desk")

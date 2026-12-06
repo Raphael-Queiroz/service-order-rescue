@@ -1,4 +1,4 @@
-name: oficina-ipe-os
+name: service-order-rescue
 
 services:
   db:
@@ -44,7 +44,7 @@ services:
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: oficina_test
+      POSTGRES_DB: workshop_test
     tmpfs:
       - /var/lib/postgresql
     healthcheck:
@@ -59,7 +59,7 @@ services:
       context: ./apps/api
       target: test
     environment:
-      TEST_DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db-test:5432/oficina_test
+      TEST_DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db-test:5432/workshop_test
     depends_on:
       db-test:
         condition: service_healthy

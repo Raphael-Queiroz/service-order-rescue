@@ -1,6 +1,6 @@
-# Oficina Ipê service orders
+# Ipe Repair Workshop service orders
 
-Oficina Ipê, Papelaria Horizonte, Rafael Nunes, and the paper jam are fictional. This local portfolio demo follows a laser printer from reception to the technician's print test and back to reception for a PDF. The three screens are the order list, new order form, and order detail. The service desk and report use English. The browser-only snapshot preserves the original Portuguese interface. Customer-entered text is displayed as recorded.
+Ipe Repair Workshop, Horizon Stationery, Rafael Nunes, and the paper jam are fictional. This local portfolio demo follows a laser printer from reception to the technician's print test and back to reception for a PDF. The three screens are the order list, new order form, and order detail. The service desk and report use English. The browser-only demo stores each profile’s updates separately. Customer-entered text is displayed as recorded.
 
 ## Run the corrected demo
 
@@ -8,9 +8,9 @@ Start Docker Desktop and wait for the engine to become available. Run the comman
 
 ```powershell
 @(
-    'POSTGRES_USER=oficina'
-    'POSTGRES_PASSWORD=oficina_local_demo'
-    'POSTGRES_DB=oficina'
+    'POSTGRES_USER=workshop'
+    "POSTGRES_PASSWORD=$([guid]::NewGuid().ToString('N'))"
+    'POSTGRES_DB=workshop'
     'WEB_BIND_IP=127.0.0.1'
 ) | Set-Content -LiteralPath .env -Encoding ascii
 ```
@@ -20,30 +20,30 @@ docker compose up --build -d --wait
 docker compose exec -T api python -m app.manage seed
 ```
 
-Open [the order list](http://localhost:3000) or [OS 1042](http://localhost:3000/orders/1042). The API applies migrations at startup. The separate seed command can run repeatedly and preserves edits to OS 1042. [API and database health](http://localhost:3000/api/health) is served through the same origin.
+Open [the order list](http://localhost:3000) or [order #1042](http://localhost:3000/orders/1042). The API applies migrations at startup. The separate seed command can run repeatedly and preserves edits to order #1042. [API and database health](http://localhost:3000/api/health) is served through the same origin.
 
 For a phone on a trusted local network, set `WEB_BIND_IP=0.0.0.0` in `.env` and rerun `docker compose up -d --wait`. Open `http://<computer-LAN-IP>:3000` on the phone. The firewall must allow the incoming connection.
 
-For a clean rehearsal after completing OS 1042, run `docker compose stop` and use a new Compose project name for both commands, such as `docker compose -p oficina-ipe-rehearsal up --build -d --wait` and `docker compose -p oficina-ipe-rehearsal exec -T api python -m app.manage seed`. The original volume remains available.
+For a clean rehearsal after completing order #1042, run `docker compose stop` and use a new Compose project name for both commands, such as `docker compose -p service-order-rehearsal up --build -d --wait` and `docker compose -p service-order-rehearsal exec -T api python -m app.manage seed`. The original volume remains available.
 
 ## Record a 60-second walkthrough
 
 Use independent browser profiles, for example Chrome and Edge, with one window for Technician and one for Reception.
 
-1. **0–15 s.** Run `python demo-before/serve.py` from the project root with Python 3.12. Open [the initial OS 1042](http://localhost:3001/#os-1042) in both profiles. In Technician, click **Iniciar atendimento**, enter **Rolete de alimentação substituído**, and click **Salvar andamento**. Refresh both windows. Technician keeps the service text and sees **Em atendimento**. Reception still sees **Aberta**. Use fresh profiles or clear their site data for port 3001 to repeat this segment.
+1. **0–15 s.** Run `python demo-before/serve.py` from the project root with Python 3.12. Open [the initial order #1042](http://localhost:3001/#order-1042) in both profiles. In Technician, click **Start service**, enter **Replaced the feed roller**, and click **Save progress**. Refresh both windows. Technician keeps the service text and sees **In progress**. Reception still sees **Open**. Use fresh profiles or clear their site data for port 3001 to repeat this segment.
 2. **15–45 s.** Open [order 1042](http://localhost:3000/orders/1042) in both profiles. In Technician, select **Start service**, enter **Replaced the feed roller** and select **Save progress**. Try **Complete order** before entering the test. Check **Print test completed**, enter **Five pages printed without a jam** and complete the order.
-3. **45–60 s.** In Reception, refresh and select **Download report**. Open OS-1042.pdf and show the customer's original complaint alongside the service and test result.
+3. **45–60 s.** In Reception, refresh and select **Download report**. Open service-order-1042.pdf and show the customer's original complaint alongside the service and test result.
 
 Use **New order** to register another customer. During service, select **Choose photo**, choose a JPEG or PNG up to 2 MiB and select **Save photo**. The workbench drawing is shared across orders. The uploaded photo belongs to the individual order.
 
 ## Check restart persistence
 
-Complete OS 1042 with a photo. Run `docker compose restart`, wait for the containers to come back, and reload the order. Verify the photo and download the PDF again. Use the saved version to verify that an edit returns HTTP 409 after completion:
+Complete order #1042 with a photo. Run `docker compose restart`, wait for the containers to come back, and reload the order. Verify the photo and download the PDF again. Use the saved version to verify that an edit returns HTTP 409 after completion:
 
 ```powershell
 $url = 'http://localhost:3000/api/orders/1042'
 $order = Invoke-RestMethod -Uri $url
-$body = @{ version = $order.version; work_performed = 'Tentativa após conclusão' } | ConvertTo-Json
+$body = @{ version = $order.version; work_performed = 'Attempted edit after completion' } | ConvertTo-Json
 Invoke-RestMethod -Uri $url -Method Patch -ContentType 'application/json; charset=utf-8' -Body $body
 ```
 
@@ -67,7 +67,6 @@ Run Python and frontend checks from the project root:
 ```powershell
 Push-Location apps/api
 uv sync --locked
-uv pip install -r requirements-media.txt -r requirements-test-media.txt
 uv run --no-sync ruff check .
 uv run --no-sync ruff format --check .
 uv run --no-sync pytest -q
@@ -86,7 +85,7 @@ The browser scripts use Playwright. Run `npm.cmd install --no-save --no-package-
 
 - `node demo-before/verify.cjs` checks the initial version in two independent contexts. Start the initial server first.
 - `node tests/browser.cjs --fixtures` checks list, creation, detail, and validation at 360 px with fixture responses. Start Next.js with `npm.cmd run dev -- --hostname 127.0.0.1` in `apps/web` or run the Compose stack.
-- `node tests/browser.cjs` checks the corrected API in two independent contexts, including the version conflict and reception download. Start and seed the Compose stack first. The script creates a new fictitious order and leaves OS 1042 ready for the recording.
+- `node tests/browser.cjs` checks the corrected API in two independent contexts, including the version conflict and reception download. Start and seed the Compose stack first. The script creates a new fictitious order and leaves order #1042 ready for the recording.
 
 ## Approved design verification
 

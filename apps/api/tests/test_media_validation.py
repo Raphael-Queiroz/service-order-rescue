@@ -92,18 +92,18 @@ def test_valid_photo_reaches_mutation(client, monkeypatch, format_):
     assert response.json()["version"] == 3
 
 
-def test_report_wraps_and_preserves_accents():
+def test_report_wraps_and_preserves_utf8_accents():
     date = datetime(2026, 12, 5, 12, 30, tzinfo=UTC)
     report = make_report(
         {
             "number": 1042,
-            "customer_name": "Papelaria Horizonte",
-            "equipment": "Impressora laser",
+            "customer_name": "Horizon Stationery",
+            "equipment": "Laser printer",
             "reported_issue": (
-                "O papel trava na segunda página. A impressão falha em São Paulo.\n" * 30
+                "The paper jams on the second page at our São Paulo office.\n" * 30
             ).strip(),
-            "work_performed": "Rolete de alimentação substituído",
-            "test_result": "Cinco páginas impressas sem travamento",
+            "work_performed": "Replaced the feed roller",
+            "test_result": "Five pages printed without a jam",
             "technician_name": "Rafael Nunes",
             "created_at": date,
             "completed_at": date,
@@ -113,11 +113,11 @@ def test_report_wraps_and_preserves_accents():
     assert len(pdf.pages) > 1
     text = " ".join(" ".join(page.extract_text().split()) for page in pdf.pages)
     for phrase in (
-        "Oficina Ipê",
+        "Ipe Repair Workshop",
         "Service report #1042",
-        "impressão falha em São Paulo",
-        "Rolete de alimentação substituído",
-        "Cinco páginas impressas sem travamento",
+        "at our São Paulo office.",
+        "Replaced the feed roller",
+        "Five pages printed without a jam",
         "05/12/2026 at 09:30",
     ):
         assert phrase in text

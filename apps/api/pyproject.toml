@@ -1,12 +1,16 @@
 [project]
 name = "api"
 version = "0.1.0"
-description = "FastAPI service for the project template"
+description = "service-order-rescue"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi>=0.165.1",
+    "pillow==12.3.0",
     "psycopg[binary]>=3.3.9",
     "pydantic-settings>=2.16.4",
+    "python-multipart>=0.0.20",
+    "reportlab==4.4.9",
+    "tzdata>=2025.1",
     "uvicorn[standard]>=0.55.0",
 ]
 
@@ -24,6 +28,7 @@ select = ["E", "F", "I", "UP", "B"]
 [dependency-groups]
 dev = [
     "httpx2>=2.18.0",
+    "pypdf==6.10.0",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]

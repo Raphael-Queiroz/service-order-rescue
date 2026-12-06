@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="en-US">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Oficina Ipê · Versão inicial</title>
+<title>Ipe Repair Workshop · Browser-only demo</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; background: #f5f5ed; color: #18382e; font: 17px system-ui, sans-serif; }
@@ -14,12 +14,13 @@
   textarea { display: block; width: 100%; min-height: 110px; margin: 8px 0 12px; padding: 10px; font: inherit; }
   .note { color: #4b6458; }
 </style>
-<header><strong>Oficina Ipê</strong> · Versão inicial</header>
+<header><strong>Ipe Repair Workshop</strong> · Browser-only demo</header>
 <main>
-  <p class="note">Demonstração fictícia · Oficina, cliente e incidente simulados</p>
+  <p class="note">The workshop, customer and service record are fictional.</p>
   <div id="screen"></div>
 </main>
 <script>
+  // Keep the original storage key so saved work survives the translation.
   const key = "oficina-ipe:before:1042";
   const screen = document.getElementById("screen");
   const initialOrder = { started: false, work: "", startedAt: null };
@@ -36,22 +37,22 @@
 
   function render() {
     const order = readOrder();
-    const status = order.started ? "Em atendimento" : "Aberta";
-    if (location.hash !== "#os-1042") {
-      screen.innerHTML = '<h1>Ordens de serviço</h1><article><a href="#os-1042"><strong>OS 1042</strong> · Papelaria Horizonte</a><p>Impressora laser · ' + status + '</p></article>';
+    const status = order.started ? "In progress" : "Open";
+    if (!["#order-1042", "#os-1042"].includes(location.hash)) {
+      screen.innerHTML = '<h1>Service orders</h1><article><a href="#order-1042"><strong>Order #1042</strong> · Horizon Stationery</a><p>Laser printer · ' + status + '</p></article>';
       return;
     }
-    screen.innerHTML = '<p><a href="#">← Ordens de serviço</a></p><article><h1>OS 1042</h1><p><strong>Papelaria Horizonte</strong> · Impressora laser</p><p>O papel trava na segunda página</p><p><strong id="status">' + status + '</strong></p>' +
+    screen.innerHTML = '<p><a href="#">← Service orders</a></p><article><h1>Order #1042</h1><p><strong>Horizon Stationery</strong> · Laser printer</p><p>The paper jams on the second page.</p><p><strong id="status">' + status + '</strong></p>' +
       (order.started
-        ? '<p>Rafael Nunes · <time></time></p><label for="work">Serviço executado</label><textarea id="work"></textarea><button id="save">Salvar andamento</button><p id="feedback" role="status"></p>'
-        : '<button id="start">Iniciar atendimento</button>') + '</article>';
+        ? '<p>Rafael Nunes · <time></time></p><label for="work">Work performed</label><textarea id="work"></textarea><button id="save">Save progress</button><p id="feedback" role="status"></p>'
+        : '<button id="start">Start service</button>') + '</article>';
     if (order.started) {
       const work = document.getElementById("work");
       work.value = order.work;
-      screen.querySelector("time").textContent = new Date(order.startedAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" });
+      screen.querySelector("time").textContent = new Date(order.startedAt).toLocaleString("en-US", { timeZone: "America/Sao_Paulo" });
       document.getElementById("save").onclick = () => {
         saveOrder({ ...order, work: work.value.trim() });
-        document.getElementById("feedback").textContent = "Andamento salvo neste navegador.";
+        document.getElementById("feedback").textContent = "Progress saved in this browser.";
       };
     } else {
       document.getElementById("start").onclick = () => saveOrder({

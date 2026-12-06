@@ -13,7 +13,7 @@ from app.errors import OrderError, order_error_response, validation_response
 from app.order_files import router
 
 logger = logging.getLogger(__name__)
-app = FastAPI(title="Oficina Ipê API")
+app = FastAPI(title="Ipe Repair Workshop API")
 
 
 class HealthResponse(BaseModel):

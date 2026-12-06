@@ -8,16 +8,16 @@ from pypdf import PdfReader
 from app.manage import migrate, seed
 
 CREATE = {
-    "customer_name": "  Papelaria Horizonte  ",
-    "equipment": "  Impressora laser  ",
-    "reported_issue": "  O papel trava na segunda página  ",
+    "customer_name": "  Horizon Stationery  ",
+    "equipment": "  Laser printer  ",
+    "reported_issue": "  The paper jams on the second page.  ",
 }
 COMPLETE = {
-    "work_performed": "Rolete de alimentação substituído",
+    "work_performed": "Replaced the feed roller",
     "print_test_done": True,
-    "test_result": "Cinco páginas impressas sem travamento",
+    "test_result": "Five pages printed without a jam",
 }
-LONG_ISSUE = "\n".join(["A impressão da segunda página trava. Situação em São Paulo."] * 32)
+LONG_ISSUE = "\n".join(["The paper jams on the second page. Restarting does not help."] * 32)
 
 
 def create(api, **values):
@@ -45,8 +45,8 @@ def test_migrate_seed_and_create(api, database_url):
     assert "reported_issue" in response.json()["fields"]
     order = create(api)
     assert order["number"] > 1042 and order["version"] == 1
-    assert order["customer_name"] == "Papelaria Horizonte"
-    assert order["reported_issue"] == "O papel trava na segunda página"
+    assert order["customer_name"] == "Horizon Stationery"
+    assert order["reported_issue"] == "The paper jams on the second page."
     assert api.get("/api/orders?status=completed").json() == []
     assert [row["number"] for row in api.get("/api/orders?status=open").json()] == [
         order["number"],
@@ -65,7 +65,7 @@ def test_state_rules_and_pdf(api):
     path = f"/api/orders/{number}"
     assert api.get(path + "/report.pdf").status_code == 409
     assert api.post(path + "/complete", json={**COMPLETE, "version": 1}).status_code == 409
-    assert api.patch(path, json={"work_performed": "Aberta", "version": 1}).status_code == 409
+    assert api.patch(path, json={"work_performed": "Open", "version": 1}).status_code == 409
     assert api.get(path).json() == order
 
     order = start(api, order)
@@ -73,11 +73,11 @@ def test_state_rules_and_pdf(api):
     assert order["version"] == 2
     assert (
         api.post(
-            path + "/start", json={"version": 2, "technician_name": "Outro técnico"}
+            path + "/start", json={"version": 2, "technician_name": "Another technician"}
         ).status_code
         == 409
     )
-    saved = api.patch(path, json={"work_performed": "Registro parcial", "version": 2})
+    saved = api.patch(path, json={"work_performed": "Partial repair notes", "version": 2})
     assert saved.status_code == 200
     assert saved.json()["version"] == 3
     invalid = api.post(
@@ -92,17 +92,20 @@ def test_state_rules_and_pdf(api):
     order = result.json()
     assert all(order[field] == value for field, value in COMPLETE.items())
     assert order["completed_at"] and order["status"] == "completed" and order["version"] == 4
-    assert api.patch(path, json={"work_performed": "Novo", "version": 4}).status_code == 409
+    assert api.patch(path, json={"work_performed": "New notes", "version": 4}).status_code == 409
     assert api.get(path).json() == order
     response = api.get(path + "/report.pdf")
     assert response.status_code == 200
     assert response.headers["content-type"] == "application/pdf"
-    assert response.headers["content-disposition"] == f'attachment; filename="OS-{number}.pdf"'
+    assert (
+        response.headers["content-disposition"]
+        == f'attachment; filename="service-order-{number}.pdf"'
+    )
     pdf = PdfReader(BytesIO(response.content))
     text = " ".join(" ".join(page.extract_text().split()) for page in pdf.pages)
     assert len(pdf.pages) > 1
     assert f"Service report #{number}" in text
-    assert "A impressão da segunda página trava." in text
+    assert "The paper jams on the second page." in text
     assert COMPLETE["test_result"] in text
     assert "Rafael Nunes" in text
 
@@ -118,7 +121,7 @@ def test_two_transactions_cannot_overwrite_same_version(api):
         return value, api.patch(path, json={"version": version, "work_performed": value})
 
     with ThreadPoolExecutor(max_workers=2) as pool:
-        results = list(pool.map(update, ["Troca de rolete", "Limpeza de rolete"]))
+        results = list(pool.map(update, ["Replaced the roller", "Cleaned the roller"]))
 
     assert sorted(response.status_code for _, response in results) == [200, 409]
     winner = next(value for value, response in results if response.status_code == 200)

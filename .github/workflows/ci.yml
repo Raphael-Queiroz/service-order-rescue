@@ -18,16 +18,16 @@ jobs:
       postgres:
         image: postgres:18
         env:
-          POSTGRES_USER: oficina
-          POSTGRES_PASSWORD: oficina_ci
-          POSTGRES_DB: oficina_test
+          POSTGRES_USER: workshop
+          POSTGRES_PASSWORD: workshop_ci
+          POSTGRES_DB: workshop_test
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U oficina -d oficina_test"
+          --health-cmd "pg_isready -U workshop -d workshop_test"
           --health-interval 3s --health-timeout 3s --health-retries 20
     env:
-      TEST_DATABASE_URL: postgresql://oficina:oficina_ci@127.0.0.1:5432/oficina_test
+      TEST_DATABASE_URL: postgresql://workshop:workshop_ci@127.0.0.1:5432/workshop_test
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
@@ -36,9 +36,7 @@ jobs:
           enable-cache: true
           cache-dependency-glob: apps/api/uv.lock
       - name: Install dependencies
-        run: |
-          uv sync --locked
-          uv pip install -r requirements-media.txt -r requirements-test-media.txt
+        run: uv sync --locked
       - name: Check Python
         run: |
           uv run --no-sync ruff check .

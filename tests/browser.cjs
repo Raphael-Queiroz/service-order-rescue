@@ -2,11 +2,11 @@ const assert = require("node:assert/strict");
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 
 const base = process.env.DEMO_URL || "http://localhost:3000";
-const service = "Rolete de alimentação substituído";
-const result = "Cinco páginas impressas sem travamento";
+const service = "Replaced the feed roller";
+const result = "Five pages printed without a jam";
 const fictitious = {
-  number: 1042, customer_name: "Papelaria Horizonte", equipment: "Impressora laser",
-  reported_issue: "O papel trava na segunda página", status: "in_progress",
+  number: 1042, customer_name: "Horizon Stationery", equipment: "Laser printer",
+  reported_issue: "The paper jams on the second page.", status: "in_progress",
   technician_name: "Rafael Nunes", work_performed: "", test_result: "", print_test_done: false,
   updated_at: "2026-12-05T12:00:00Z", created_at: "2026-12-05T11:00:00Z",
   started_at: "2026-12-05T12:00:00Z", completed_at: null, has_photo: false, version: 2,
@@ -61,14 +61,14 @@ async function run(browser, useFixtures) {
   const equipment = technician.getByLabel("Equipment identification");
   const issue = technician.getByLabel("Customer report");
   const create = technician.getByRole("button", { name: "Create order" });
-  await customer.fill("Papelaria Horizonte");
-  await equipment.fill("Impressora laser");
+  await customer.fill("Horizon Stationery");
+  await equipment.fill("Laser printer");
   await issue.fill("   ");
   await create.click();
   const blankAlert = technician.getByRole("alert").filter({ hasText: "Check the highlighted fields." });
   await blankAlert.waitFor();
   assert.equal(await issue.getAttribute("aria-invalid"), "true", await blankAlert.innerText());
-  assert.equal(await customer.inputValue(), "Papelaria Horizonte");
+  assert.equal(await customer.inputValue(), "Horizon Stationery");
   await fits(technician, customer, equipment, issue, create, blankAlert);
   if (process.env.SCREENSHOT_PATH) {
     await technician.screenshot({ path: process.env.SCREENSHOT_PATH + "-new.png", fullPage: true });
@@ -78,7 +78,7 @@ async function run(browser, useFixtures) {
     await technician.getByRole("link", { name: "Service orders" }).last().click();
     await row.click();
   } else {
-    await issue.fill("O papel trava na segunda página");
+    await issue.fill("The paper jams on the second page.");
     await create.click();
     await technician.waitForURL(/\/orders\/\d+$/);
     assert.ok(Number(technician.url().split("/").at(-1)) > 1042);
@@ -111,7 +111,7 @@ async function run(browser, useFixtures) {
   if (!useFixtures) {
     await save.click();
     await technician.getByText("Progress saved.").waitFor();
-    await reception.getByLabel("Work performed").fill("Tentativa concorrente");
+    await reception.getByLabel("Work performed").fill("Concurrent edit");
     await reception.getByRole("button", { name: "Save progress" }).click();
     await reception.getByText(/Someone else updated this order/).waitFor();
     await reception.reload();
@@ -126,7 +126,7 @@ async function run(browser, useFixtures) {
       reception.waitForEvent("download"),
       reception.getByRole("link", { name: /Download report/ }).click(),
     ]);
-    assert.match(download.suggestedFilename(), /^OS-\d+\.pdf$/);
+    assert.match(download.suggestedFilename(), /^service-order-\d+\.pdf$/);
     if (process.env.PDF_DOWNLOAD_PATH) await download.saveAs(process.env.PDF_DOWNLOAD_PATH);
     assert.equal(await download.failure(), null);
     console.log("A2, A3 (fixed), A5 and A7 (download): live two-context workflow passed.");
