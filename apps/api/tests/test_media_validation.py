@@ -21,6 +21,41 @@ def client():
     app.dependency_overrides.pop(connection)
 
 
+@pytest.mark.parametrize("number", [0, 2147483648])
+def test_order_number_bounds(client, number):
+    base = f"/api/orders/{number}"
+    image = BytesIO()
+    Image.new("RGB", (1, 1)).save(image, "PNG")
+    requests = [
+        ("GET", "", {}),
+        ("POST", "/start", {"json": {"version": 1, "technician_name": "Rafael Nunes"}}),
+        ("PATCH", "", {"json": {"version": 1, "work_performed": "Started"}}),
+        (
+            "POST",
+            "/complete",
+            {
+                "json": {
+                    "version": 1,
+                    "work_performed": "Done",
+                    "print_test_done": True,
+                    "test_result": "Passed",
+                }
+            },
+        ),
+        (
+            "PUT",
+            "/photo",
+            {"data": {"version": "1"}, "files": {"file": ("photo.png", image.getvalue())}},
+        ),
+        ("GET", "/photo", {}),
+        ("GET", "/report.pdf", {}),
+    ]
+    for method, suffix, kwargs in requests:
+        response = client.request(method, base + suffix, **kwargs)
+        assert response.status_code == 422
+        assert "number" in response.json()["fields"]
+
+
 def test_blank_issue_returns_field_error(client):
     response = client.post(
         "/api/orders",
@@ -51,13 +86,38 @@ def test_photo_invalid_and_oversized(client):
     assert upload(b"x" * (2 * 1024 * 1024 + 1)).status_code == 413
 
 
+def test_photo_pixel_warning_and_encoded_size(client, monkeypatch):
+    from app import photo
+
+    image = BytesIO()
+    Image.new("RGB", (4, 4)).save(image, format="JPEG", quality=1)
+
+    def upload():
+        return client.put(
+            "/api/orders/1042/photo",
+            data={"version": "1"},
+            files={"file": ("photo.jpg", image.getvalue())},
+        )
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Image, "MAX_IMAGE_PIXELS", 12)
+        assert upload().status_code == 415
+    monkeypatch.setattr(photo, "MAX_BYTES", len(image.getvalue()))
+    assert upload().status_code == 413
+
+
 @pytest.mark.parametrize("format_", ["JPEG", "PNG"])
 def test_valid_photo_reaches_mutation(client, monkeypatch, format_):
     from app import order_files
 
     stream = BytesIO()
-    Image.new("RGB", (3, 4), "green").save(stream, format=format_)
-    data = stream.getvalue()
+    exif = Image.Exif()
+    exif[274] = 6
+    exif[34853] = {1: "N", 2: (10, 0, 0)}
+    Image.new("RGB", (3, 4), "green").save(
+        stream, format=format_, exif=exif, icc_profile=b"profile"
+    )
+    data = stream.getvalue() + b"extra bytes after image"
     detail = {
         "number": 1042,
         "customer_name": "A",
@@ -79,21 +139,31 @@ def test_valid_photo_reaches_mutation(client, monkeypatch, format_):
 
     def update(_conn, number, fields):
         assert number == 1042
-        assert fields == {"photo_bytes": data, "photo_content_type": "image/" + format_.lower()}
+        assert fields["photo_content_type"] == "image/" + format_.lower()
+        cleaned = fields["photo_bytes"]
+        assert b"extra bytes after image" not in cleaned
+        with Image.open(BytesIO(cleaned)) as image:
+            assert image.size == (4, 3)
+            assert not image.getexif()
+            assert "icc_profile" not in image.info
         return detail
 
     monkeypatch.setattr(order_files, "update_order", update)
     response = client.put(
         "/api/orders/1042/photo",
         data={"version": "2"},
-        files={"file": ("demo", data, "application/octet-stream")},
+        files={"file": ("café", data, "application/octet-stream")},
     )
     assert response.status_code == 200
     assert response.json()["version"] == 3
 
 
-def test_report_wraps_and_preserves_utf8_accents():
+@pytest.mark.parametrize("photo_size", [None, (1200, 240), (100, 600)])
+def test_report_wraps_and_preserves_utf8_accents(photo_size):
     date = datetime(2026, 12, 5, 12, 30, tzinfo=UTC)
+    photo = BytesIO()
+    if photo_size:
+        Image.new("RGB", photo_size, "green").save(photo, format="PNG")
     report = make_report(
         {
             "number": 1042,
@@ -107,6 +177,7 @@ def test_report_wraps_and_preserves_utf8_accents():
             "technician_name": "Rafael Nunes",
             "created_at": date,
             "completed_at": date,
+            "photo_bytes": photo.getvalue() or None,
         }
     )
     pdf = PdfReader(BytesIO(report))
@@ -118,8 +189,32 @@ def test_report_wraps_and_preserves_utf8_accents():
         "at our São Paulo office.",
         "Replaced the feed roller",
         "Five pages printed without a jam",
+        "Verification test result",
         "05/12/2026 at 09:30",
     ):
         assert phrase in text
+    photo_pages = [page for page in pdf.pages if list(page.images)]
+    caption = "Photo attached during bench service."
+    assert (
+        text.count("Order photo")
+        == text.count(caption)
+        == len(photo_pages)
+        == int(bool(photo_size))
+    )
+    if photo_size:
+        (page,) = photo_pages
+        assert "Order photo" in page.extract_text() and caption in page.extract_text()
+        assert page.images[0].image.size == photo_size
+        # The matrix preceding the image draw specifies its displayed width and height.
+        matrices = []
+
+        def visit(op, args, cm, tm):
+            if op == b"Do":
+                matrices.append((cm[0], cm[3]))
+
+        page.extract_text(visitor_operand_before=visit)
+        ((width, height),) = matrices
+        assert 0 < width <= 487 and 0 < height <= 220
+        assert width / height == pytest.approx(photo_size[0] / photo_size[1], rel=0.00001)
     if destination := os.environ.get("REPORT_SAMPLE_PATH"):
         Path(destination).write_bytes(report)

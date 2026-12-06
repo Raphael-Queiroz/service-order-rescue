@@ -1,4 +1,5 @@
 import logging
+from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
 import psycopg
@@ -6,14 +7,26 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from starlette.concurrency import run_in_threadpool
 
 from app.config import Settings, get_settings
 from app.db import ping
 from app.errors import OrderError, order_error_response, validation_response
+from app.manage import seed
 from app.order_files import router
 
 logger = logging.getLogger(__name__)
-app = FastAPI(title="Ipe Repair Workshop API")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    settings = get_settings()
+    if settings.seed_on_empty:
+        await run_in_threadpool(seed, settings.database_url, only_if_empty=True)
+    yield
+
+
+app = FastAPI(title="Ipe Repair Workshop API", lifespan=lifespan)
 
 
 class HealthResponse(BaseModel):

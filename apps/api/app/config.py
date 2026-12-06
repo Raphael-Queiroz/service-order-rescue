@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     """Configuration read from environment variables."""
 
     database_url: str
+    seed_on_empty: bool = False
 
 
 @lru_cache

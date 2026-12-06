@@ -2,10 +2,15 @@ from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from threading import Barrier
 
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
 from PIL import Image
 from pypdf import PdfReader
 
-from app.manage import migrate, seed
+from app.config import get_settings
+from app.main import app
+from app.manage import migrate, reset, seed
 
 CREATE = {
     "customer_name": "  Horizon Stationery  ",
@@ -39,15 +44,27 @@ def test_migrate_seed_and_create(api, database_url):
     migrate(database_url)
     seed(database_url)
     seed(database_url)
-    assert [order["number"] for order in api.get("/api/orders").json()] == [1042]
+    summary = api.get("/api/orders").json()
+    assert [(o["number"], o["customer_name"], o["equipment"], o["status"]) for o in summary] == [
+        (1042, "Horizon Stationery", "Laser printer", "open"),
+        (1041, "Beacon Coworking", "Dual-band Wi-Fi router", "in_progress"),
+        (1040, "Northside Studio", "27-inch IPS monitor", "completed"),
+    ]
+    completed = api.get("/api/orders/1040").json()
+    assert completed["technician_name"] == "Rafael Nunes"
+    assert completed["print_test_done"] and completed["work_performed"] and completed["test_result"]
+    active = api.get("/api/orders/1041").json()
+    assert active["technician_name"] == "Rafael Nunes" and active["work_performed"]
+    assert api.get("/api/orders/1042").json()["technician_name"] is None
     response = api.post("/api/orders", json={**CREATE, "reported_issue": " \t "})
     assert response.status_code == 422
     assert "reported_issue" in response.json()["fields"]
     order = create(api)
-    assert order["number"] > 1042 and order["version"] == 1
+    assert order["number"] == 1043 and order["version"] == 1
     assert order["customer_name"] == "Horizon Stationery"
     assert order["reported_issue"] == "The paper jams on the second page."
-    assert api.get("/api/orders?status=completed").json() == []
+    completed_orders = api.get("/api/orders?status=completed").json()
+    assert [order["number"] for order in completed_orders] == [1040]
     assert [row["number"] for row in api.get("/api/orders?status=open").json()] == [
         order["number"],
         1042,
@@ -57,6 +74,55 @@ def test_migrate_seed_and_create(api, database_url):
     started = start(api, api.get("/api/orders/1042").json())
     seed(database_url)
     assert api.get("/api/orders/1042").json() == started
+
+
+def test_startup_seeds_only_an_empty_database(database_url, monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    with TestClient(app) as client:
+        assert client.get("/api/orders").json() == []
+    monkeypatch.setenv("SEED_ON_EMPTY", "true")
+    get_settings.cache_clear()
+    with TestClient(app) as client:
+        assert len(client.get("/api/orders").json()) == 3
+        started = start(client, client.get("/api/orders/1042").json())
+    with psycopg.connect(database_url) as conn:
+        conn.execute("DELETE FROM service_orders WHERE number = 1040")
+    with TestClient(app) as restarted:
+        assert restarted.get("/api/orders/1040").status_code == 404
+        assert restarted.get("/api/orders/1042").json() == started
+
+
+def test_reset_restores_orders_sequence_and_active_rate_limits(api, database_url):
+    seed(database_url)
+    start(api, api.get("/api/orders/1042").json())
+    assert create(api)["number"] == 1043
+    with psycopg.connect(database_url) as conn:
+        conn.execute("""CREATE TABLE rate_limits (
+            bucket text PRIMARY KEY, window_start timestamptz NOT NULL, count integer NOT NULL
+        )""")
+        conn.execute("""INSERT INTO rate_limits VALUES
+            ('recent', now(), 2), ('expired', now() - interval '2 minutes', 3)""")
+    reset(database_url)
+    assert [(o["number"], o["status"]) for o in api.get("/api/orders").json()] == [
+        (1042, "open"),
+        (1041, "in_progress"),
+        (1040, "completed"),
+    ]
+    restored = api.get("/api/orders/1042").json()
+    assert restored["version"] == 1 and restored["technician_name"] is None
+    assert create(api)["number"] == 1043
+    with psycopg.connect(database_url) as conn:
+        assert conn.execute("SELECT bucket, count FROM rate_limits").fetchall() == [("recent", 2)]
+
+
+def test_failed_reset_rolls_back_rows_and_sequence(api, database_url):
+    created = create(api)
+    with psycopg.connect(database_url) as conn:
+        conn.execute("ALTER TABLE service_orders ADD CHECK (number <> 1040)")
+    with pytest.raises(psycopg.errors.CheckViolation):
+        reset(database_url)
+    assert api.get(f"/api/orders/{created['number']}").json() == created
+    assert create(api)["number"] == created["number"] + 1
 
 
 def test_state_rules_and_pdf(api):
@@ -153,14 +219,23 @@ def test_photo_replacement_and_completed_state(api):
     assert response.status_code == 200
     assert response.json()["has_photo"] and response.json()["version"] == 3
     photo = api.get(photo_path)
-    assert photo.content == original and photo.headers["content-type"] == "image/png"
+    assert Image.open(BytesIO(photo.content)).getpixel((0, 0)) == (0, 128, 0)
+    assert photo.headers["content-type"] == "image/png"
+    assert photo.headers["x-content-type-options"] == "nosniff"
+    assert photo.headers["cache-control"] == "no-store"
     assert upload(b"not an image", 3).status_code == 415
     assert upload(b"x" * (2 * 1024 * 1024 + 1), 3).status_code == 413
-    assert api.get(photo_path).content == original
+    assert api.get(photo_path).content == photo.content
     assert api.get(path).json()["version"] == 3
     replacement = image_bytes("blue")
     assert upload(replacement, 3).json()["version"] == 4
     assert api.post(path + "/complete", json={**COMPLETE, "version": 3}).status_code == 409
     assert api.post(path + "/complete", json={**COMPLETE, "version": 4}).status_code == 200
+    report = api.get(path + "/report.pdf")
+    assert report.status_code == 200
+    pdf = PdfReader(BytesIO(report.content))
+    (photo_page,) = [page for page in pdf.pages if list(page.images)]
+    assert "Order photo" in photo_page.extract_text()
+    assert photo_page.images[0].image.convert("RGB").getpixel((0, 0)) == (0, 0, 255)
     assert upload(original, 5).status_code == 409
-    assert api.get(photo_path).content == replacement
+    assert Image.open(BytesIO(api.get(photo_path).content)).getpixel((0, 0)) == (0, 0, 255)

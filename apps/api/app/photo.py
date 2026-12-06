@@ -1,11 +1,11 @@
 import warnings
 from dataclasses import dataclass
-from email import policy
-from email.parser import BytesParser
 from io import BytesIO
+from typing import Annotated
 
-from fastapi import Request
-from PIL import Image
+from fastapi import Form, Request, UploadFile
+from PIL import Image, ImageOps
+from starlette.concurrency import run_in_threadpool
 
 from app.errors import OrderError
 
@@ -21,62 +21,30 @@ class PhotoUpload:
     content_type: str
 
 
-def invalid_form() -> OrderError:
-    return OrderError(422, "Choose a photo and send the current order version.")
-
-
 def too_large() -> OrderError:
     message = "Choose a photo up to 2 MiB."
     return OrderError(413, message, {"file": message})
 
 
-async def read_photo(request: Request) -> PhotoUpload:
-    content_type = request.headers.get("content-type", "")
-    if content_type.split(";", 1)[0].strip().lower() != "multipart/form-data":
-        raise invalid_form()
-    body = bytearray()
-    async for chunk in request.stream():
-        if len(body) + len(chunk) > MAX_FORM_BYTES:
-            raise too_large()
-        body.extend(chunk)
-
-    prefix = f"Content-Type: {content_type}\r\nMIME-Version: 1.0\r\n\r\n".encode("latin-1")
-    form = BytesParser(policy=policy.default).parsebytes(prefix + body)
-    if not form.is_multipart() or form.defects:
-        raise invalid_form()
-    parts = {}
-    for part in form.iter_parts():
-        name = part.get_param("name", header="content-disposition")
-        if (
-            name not in ("version", "file")
-            or name in parts
-            or part.is_multipart()
-            or part.get_content_disposition() != "form-data"
-        ):
-            raise invalid_form()
-        parts[name] = part.get_payload(decode=True)
-    try:
-        version_text = parts["version"]
-        if len(version_text) > 10 or not version_text.isdigit():
-            raise ValueError
-        version = int(version_text)
-        if not 1 <= version <= 2147483647:
-            raise ValueError
-        data = parts["file"]
-    except (KeyError, TypeError, ValueError) as error:
-        raise invalid_form() from error
-
-    if len(data) > MAX_BYTES:
-        raise too_large()
-
+def clean_photo(source: BytesIO, version: int) -> PhotoUpload:
+    output = BytesIO()
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
-            with Image.open(BytesIO(data), formats=tuple(CONTENT_TYPES)) as image:
-                content_type = CONTENT_TYPES[image.format]
+            with Image.open(source, formats=tuple(CONTENT_TYPES)) as image:
+                format_ = image.format
                 image.verify()
-            with Image.open(BytesIO(data), formats=tuple(CONTENT_TYPES)) as image:
+            source.seek(0)
+            with Image.open(source, formats=(format_,)) as image:
                 image.load()
+                pixels = ImageOps.exif_transpose(image)
+                if format_ == "JPEG":
+                    pixels = pixels.convert("RGB")
+                elif "transparency" in pixels.info:
+                    pixels = pixels.convert("RGBA")
+                pixels.info.clear()
+                options = {"quality": 88} if format_ == "JPEG" else {"optimize": True}
+                pixels.save(output, format=format_, **options)
     except (
         OSError,
         SyntaxError,
@@ -86,4 +54,22 @@ async def read_photo(request: Request) -> PhotoUpload:
     ) as error:
         message = "Choose a valid JPEG or PNG image."
         raise OrderError(415, message, {"file": message}) from error
-    return PhotoUpload(version, data, content_type)
+    if output.tell() > MAX_BYTES:
+        raise too_large()
+    return PhotoUpload(version, output.getvalue(), CONTENT_TYPES[format_])
+
+
+async def read_photo(
+    request: Request, file: UploadFile, version: Annotated[int, Form(ge=1, le=2147483647)]
+) -> PhotoUpload:
+    # FastAPI has already parsed and cached the form. Reject extra or duplicate parts.
+    form = await request.form()
+    if len(form.multi_items()) != 2:
+        raise OrderError(422, "Send one photo and one order version.")
+    with BytesIO() as source:
+        while chunk := await file.read(64 * 1024):
+            if source.tell() + len(chunk) > MAX_BYTES:
+                raise too_large()
+            source.write(chunk)
+        source.seek(0)
+        return await run_in_threadpool(clean_photo, source, version)

@@ -7,13 +7,22 @@ from fastapi.testclient import TestClient
 from psycopg import sql
 from psycopg.conninfo import make_conninfo
 
-from app.config import Settings, get_settings
+from app.config import get_settings
 from app.main import app
 from app.manage import migrate
 
 
 def pytest_addoption(parser):
     parser.addoption("--require-postgres", action="store_true", help="Require PostgreSQL tests")
+
+
+@pytest.fixture(autouse=True)
+def isolated_settings(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "postgresql://test-host/test-db")
+    monkeypatch.delenv("SEED_ON_EMPTY", raising=False)
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
 
 
 @pytest.fixture
@@ -35,8 +44,7 @@ def database_url(request):
 
 
 @pytest.fixture
-def api(database_url):
-    app.dependency_overrides[get_settings] = lambda: Settings(database_url=database_url)
+def api(database_url, monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", database_url)
     with TestClient(app) as client:
         yield client
-    app.dependency_overrides.pop(get_settings)

@@ -2,7 +2,7 @@ from collections.abc import Iterator
 from typing import Annotated
 
 import psycopg
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Path
 from psycopg import sql
 from psycopg.rows import dict_row
 
@@ -39,6 +39,7 @@ def connection(settings: Annotated[Settings, Depends(get_settings)]) -> Iterator
         yield conn
 
 
+OrderNumber = Annotated[int, Path(ge=1, le=2147483647)]
 Database = Annotated[psycopg.Connection, Depends(connection, scope="function")]
 
 
@@ -98,14 +99,14 @@ def create_order(body: CreateOrder, conn: Database):
 
 
 @router.get("/{number}", response_model=OrderDetail)
-def get_order(number: int, conn: Database):
+def get_order(number: OrderNumber, conn: Database):
     return existing(
         conn.execute(f"SELECT {DETAIL} FROM service_orders WHERE number = %s", (number,)).fetchone()
     )
 
 
 @router.post("/{number}/start", response_model=OrderDetail)
-def start_order(number: int, body: StartOrder, conn: Database):
+def start_order(number: OrderNumber, body: StartOrder, conn: Database):
     check_edit(conn, number, body.version, "open")
     return update_order(
         conn,
@@ -116,7 +117,7 @@ def start_order(number: int, body: StartOrder, conn: Database):
 
 
 @router.patch("/{number}", response_model=OrderDetail)
-def save_progress(number: int, body: SaveProgress, conn: Database):
+def save_progress(number: OrderNumber, body: SaveProgress, conn: Database):
     check_edit(conn, number, body.version, "in_progress")
     fields = body.model_dump(exclude={"version"}, exclude_unset=True)
     if not fields:
@@ -125,7 +126,7 @@ def save_progress(number: int, body: SaveProgress, conn: Database):
 
 
 @router.post("/{number}/complete", response_model=OrderDetail)
-def complete_order(number: int, body: CompleteOrder, conn: Database):
+def complete_order(number: OrderNumber, body: CompleteOrder, conn: Database):
     check_edit(conn, number, body.version, "in_progress")
     fields = body.model_dump(exclude={"version"})
     fields["status"] = "completed"

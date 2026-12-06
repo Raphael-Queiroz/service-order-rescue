@@ -6,13 +6,14 @@ from xml.sax.saxutils import escape
 from zoneinfo import ZoneInfo
 
 import reportlab
+from PIL import Image as PillowImage
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
-from reportlab.platypus import Paragraph, SimpleDocTemplate
+from reportlab.platypus import Image, KeepTogether, Paragraph, SimpleDocTemplate, Table
 
 GRAPHITE = colors.HexColor("#242927")
 INK = colors.HexColor("#212523")
@@ -54,6 +55,39 @@ BODY = ParagraphStyle(
     spaceAfter=6,
     splitLongWords=True,
 )
+
+
+PHOTO_LABEL = ParagraphStyle("PhotoLabel", parent=LABEL, spaceBefore=14)
+CAPTION = ParagraphStyle(
+    "PhotoCaption", fontName="Vera", fontSize=8.5, leading=11, textColor=MUTED, spaceBefore=4
+)
+
+
+def photo_block(data: bytes, frame_width: float) -> KeepTogether:
+    stream = BytesIO(data)
+    with PillowImage.open(stream) as original:
+        width, height = original.size
+    # Leave room inside the text frame for the cell's padding on both sides.
+    scale = min(1, min(487, frame_width - 8) / width, 220 / height)
+    photo = Image(stream, width=width * scale, height=height * scale)
+    cell = (0, 0)
+    frame = Table(
+        [[photo]],
+        colWidths=[photo.drawWidth + 8],
+        hAlign="LEFT",
+        style=[
+            ("BOX", cell, cell, 0.5, colors.HexColor("#c5cac6")),
+            ("BACKGROUND", cell, cell, colors.HexColor("#fafbf9")),
+            *((side + "PADDING", cell, cell, 4) for side in ("LEFT", "RIGHT", "TOP", "BOTTOM")),
+        ],
+    )
+    return KeepTogether(
+        [
+            Paragraph("Order photo", PHOTO_LABEL),
+            frame,
+            Paragraph("Photo attached during bench service.", CAPTION),
+        ]
+    )
 
 
 def format_datetime(value: datetime) -> str:
@@ -104,13 +138,16 @@ def make_report(order: dict) -> bytes:
         ("Equipment", order["equipment"]),
         ("Customer report", order["reported_issue"]),
         ("Work performed", order["work_performed"]),
-        ("Print test result", order["test_result"]),
+        ("Verification test result", order["test_result"]),
         ("Technician", order["technician_name"]),
         ("Opened", format_datetime(order["created_at"])),
         ("Closed", format_datetime(order["completed_at"])),
     ]
     for label, value in fields:
         story.extend([Paragraph(label, LABEL), Paragraph(format_paragraph(value), BODY)])
+    if photo := order.get("photo_bytes"):
+        # SimpleDocTemplate uses a frame with 6 pt of padding on each side.
+        story.append(photo_block(photo, doc.width - 12))
     doc.build(
         story,
         onFirstPage=page_frame,
