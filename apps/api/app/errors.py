@@ -8,7 +8,7 @@ FIELD_MESSAGES = {
     "reported_issue": "Describe the issue in up to 2,000 characters.",
     "technician_name": "Enter a technician name of up to 100 characters.",
     "work_performed": "Describe the work performed in up to 2,000 characters.",
-    "print_test_done": "Confirm that the print test was completed.",
+    "print_test_done": "Confirm that the verification test was completed.",
     "test_result": "Enter the test result in up to 2,000 characters.",
     "version": "Reload the order and try again.",
     "status": "Choose a valid status.",

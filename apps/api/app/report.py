@@ -69,6 +69,7 @@ def photo_block(data: bytes, frame_width: float) -> KeepTogether:
         width, height = original.size
     # Leave room inside the text frame for the cell's padding on both sides.
     scale = min(1, min(487, frame_width - 8) / width, 220 / height)
+    stream.seek(0)
     photo = Image(stream, width=width * scale, height=height * scale)
     cell = (0, 0)
     frame = Table(
@@ -78,6 +79,7 @@ def photo_block(data: bytes, frame_width: float) -> KeepTogether:
         style=[
             ("BOX", cell, cell, 0.5, colors.HexColor("#c5cac6")),
             ("BACKGROUND", cell, cell, colors.HexColor("#fafbf9")),
+            ("VALIGN", cell, cell, "MIDDLE"),
             *((side + "PADDING", cell, cell, 4) for side in ("LEFT", "RIGHT", "TOP", "BOTTOM")),
         ],
     )
@@ -113,6 +115,7 @@ def make_report(order: dict) -> bytes:
     )
 
     def page_frame(canvas, _doc):
+        canvas.saveState()
         width, height = A4
         canvas.setFillColor(GRAPHITE)
         canvas.rect(0, height - 54, width, 54, fill=1, stroke=0)
@@ -123,11 +126,13 @@ def make_report(order: dict) -> bytes:
         canvas.setFont("Vera", 10)
         canvas.drawRightString(width - MARGIN, height - 33, f"Order #{number}  |  Service desk")
         canvas.setStrokeColor(colors.HexColor("#c5cac6"))
+        canvas.setLineWidth(0.75)
         canvas.line(MARGIN, 44, width - MARGIN, 44)
         canvas.setFillColor(MUTED)
         canvas.setFont("Vera", 9)
         canvas.drawString(MARGIN, 30, "Fictional records  |  São Paulo time")
         canvas.drawRightString(width - MARGIN, 30, f"Page {canvas.getPageNumber()}")
+        canvas.restoreState()
 
     story = [
         Paragraph(f"Service report #{number}", TITLE),

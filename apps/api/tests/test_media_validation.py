@@ -76,7 +76,9 @@ def test_incomplete_form_returns_field_errors(client):
         json={"version": 1, "work_performed": "", "print_test_done": False, "test_result": ""},
     )
     assert response.status_code == 422
-    assert set(response.json()["fields"]) == {"work_performed", "print_test_done", "test_result"}
+    fields = response.json()["fields"]
+    assert set(fields) == {"work_performed", "print_test_done", "test_result"}
+    assert fields["print_test_done"] == "Confirm that the verification test was completed."
 
 
 def test_photo_invalid_and_oversized(client):
