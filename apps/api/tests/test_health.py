@@ -37,3 +37,21 @@ def test_health_reports_error_when_database_is_down(client, monkeypatch):
     assert response.status_code == 503
     assert response.json() == {"status": "error", "database": "unavailable"}
     assert "secret-detail" not in response.text
+
+
+def test_public_health_reports_error_when_rate_check_cannot_reach_database(monkeypatch):
+    def unreachable(*_args):
+        raise psycopg.OperationalError("connection refused: secret-detail")
+
+    monkeypatch.setattr(main, "check_rate", unreachable)
+    monkeypatch.setattr(main, "ping", unreachable)
+    main.app.dependency_overrides[get_settings] = lambda: Settings(
+        database_url=TEST_DATABASE_URL, rate_limit_enabled=True
+    )
+    try:
+        response = TestClient(main.app).get("/api/health")
+    finally:
+        main.app.dependency_overrides.clear()
+
+    assert response.status_code == 503
+    assert response.json() == {"status": "error", "database": "unavailable"}

@@ -7,10 +7,7 @@ async function proxy(request: Request, context: RouteContext<"/api/[[...path]]">
   if (!allowed || path.some((part) => part === "." || part === ".." || /[/\\]/.test(part))) {
     return Response.json({ message: "Address not found." }, { status: 404, headers: { "Cache-Control": "no-store" } });
   }
-  const upstream = new URL(
-    path[0] === "health" ? "/health" : "/api/" + path.map(encodeURIComponent).join("/"),
-    process.env.API_URL ?? "http://127.0.0.1:8000",
-  );
+  const upstream = new URL("/api/" + path.map(encodeURIComponent).join("/"), process.env.API_URL ?? "http://127.0.0.1:8000");
   upstream.search = new URL(request.url).search;
   const headers = new Headers();
   for (const name of [

@@ -51,6 +51,7 @@ Locally, the browsers reach `web` directly on `127.0.0.1:3000`. Cloudflare and C
 | Photos re-encoded with Pillow before storage | EXIF and GPS metadata are removed and anything appended to the file is discarded. Only JPEG and PNG up to 2 MiB are accepted. |
 | Photo bytes stored in PostgreSQL | One volume and one nightly backup cover both the orders and their photos. The demo caps photos at 20, so the database stays under about 40 MB. |
 | Rate limits stored in PostgreSQL | The public demo is protected from scripted abuse without adding Redis. |
+| Content Security Policy set by Next.js | Pages load scripts, styles and data only from the app's own origin and cannot be framed by another site. Next.js inlines its bootstrap scripts, so the policy allows inline scripts instead of using nonces. |
 
 ## Request flow for order #1042
 
@@ -59,3 +60,22 @@ Locally, the browsers reach `web` directly on `127.0.0.1:3000`. Cloudflare and C
 3. FastAPI checks the signed session, the role, the origin and the rate limit. It locks the row, compares the version and updates the status in one transaction.
 4. Reception clicks **Check for updates**, or reloads. The next `GET /api/orders/1042` returns the new status, and the desk marks the fields that changed since the last load.
 5. After completion, Reception requests `GET /api/orders/1042/report.pdf`. FastAPI builds the PDF from the saved record and the cleaned photo.
+
+## Public demo requirements on the VPS
+
+The repository cannot enforce these. Check each one when the demo is published.
+
+1. **Secrets generated on the server.** `POSTGRES_PASSWORD` and `SESSION_SECRET` in the server's `.env` are random values created there. Never reuse a value from a local `.env` or from an example.
+2. **Web traffic only through Cloudflare.** With `TRUST_PROXY=true`, the API reads the visitor's address from `CF-Connecting-IP`. Cloudflare overwrites that header, but a client that reaches Caddy directly can send any value and get a fresh rate-limit bucket on every request. Reject direct traffic in Caddy, with the ranges published at https://www.cloudflare.com/ips/:
+
+   ```caddy
+   orders.raphaelqueiroz.dev {
+       @direct not remote_ip <Cloudflare IPv4 and IPv6 ranges>
+       abort @direct
+       encode gzip zstd
+       reverse_proxy 127.0.0.1:3003
+   }
+   ```
+
+   A firewall rule that limits ports 80 and 443 to those ranges, or Cloudflare Authenticated Origin Pulls, gives the same protection.
+3. **Nightly reset.** A scheduled job on the server runs `docker compose exec -T api python -m app.manage reset`. It restores the three fictional orders and clears old rate-limit rows. The README promises visitors this reset.

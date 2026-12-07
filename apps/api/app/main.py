@@ -13,6 +13,7 @@ from app.auth import router as auth_router
 from app.config import Settings, get_settings
 from app.db import ping
 from app.errors import OrderError, order_error_response, validation_response
+from app.limits import check_rate, client_address
 from app.manage import seed
 from app.order_files import router
 
@@ -37,8 +38,14 @@ class HealthResponse(BaseModel):
 
 @app.get("/api/health", responses={503: {"model": HealthResponse}})
 @app.get("/health", responses={503: {"model": HealthResponse}})
-def health(settings: Annotated[Settings, Depends(get_settings)]) -> HealthResponse:
+def health(
+    request: Request, settings: Annotated[Settings, Depends(get_settings)]
+) -> HealthResponse:
     try:
+        # The web proxy exposes /api/health. Only the private container probe uses /health.
+        if request.url.path == "/api/health" and settings.rate_limit_enabled:
+            address = client_address(request, settings.trust_proxy)
+            check_rate(settings.database_url, "read", address)
         ping(settings.database_url)
     except psycopg.Error:
         logger.exception("Database health check failed")

@@ -59,7 +59,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
       <main id="main">{children}</main>
       <footer className="desk-foot">
-        <span>Fictional workshop and records. Sample data resets nightly.</span>
+        <span>
+          Fictional workshop and records. Every visitor sees what is saved here, so do not enter real data.
+          Sample data resets nightly.
+        </span>
         <span>Times in São Paulo time</span>
       </footer>
     </div>

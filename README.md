@@ -71,9 +71,12 @@ The full diagram, component list and request flow are in [docs/architecture.md](
 
 - **Sessions:** `HttpOnly`, `SameSite=Lax` cookies signed with HMAC-SHA256, valid for 12 hours, `Secure` behind HTTPS.
 - **Authorization:** a role matrix enforced by FastAPI on every route. Requests without a session get 401, and requests from the wrong desk get 403.
+- **Demo roles:** a visitor picks a desk without a password, and every visitor shares the same records. The roles show the permission model. They are not user accounts.
 - **CSRF:** every `POST`, `PATCH` and `PUT` must come from an allowed `Origin`.
 - **Uploads:** the real format is checked with Pillow, decompression bombs are rejected, and every photo is re-encoded to drop EXIF, GPS and trailing bytes. Photos are served with `X-Content-Type-Options: nosniff`.
-- **Abuse limits:** per-IP rate limits stored in PostgreSQL return 429 with `Retry-After`. The demo accepts at most 50 orders and 20 photos.
+- **Browser headers:** a Content Security Policy limits scripts, styles and requests to the app's own origin and forbids framing. Every response also sends `X-Content-Type-Options: nosniff` and a strict `Referrer-Policy`.
+- **Abuse limits:** per-IP rate limits stored in PostgreSQL return 429 with `Retry-After`, including on the public health check. The demo accepts at most 50 orders and 20 photos.
+- **Edge:** the per-IP limits trust the address that Cloudflare reports, so the VPS must reject web traffic that does not come through Cloudflare. See [docs/architecture.md](docs/architecture.md#public-demo-requirements-on-the-vps).
 - **Daily reset:** the public demo restores its three fictional orders every night.
 - **Secrets:** none in Git or in images. A gitleaks pre-commit hook blocks accidental commits.
 

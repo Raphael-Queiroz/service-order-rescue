@@ -66,3 +66,15 @@ def test_simultaneous_reads_share_one_remaining_request(api, database_url, monke
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         assert sorted(pool.map(read, range(2))) == [200, 429]
+
+
+def test_public_health_check_is_rate_limited(api, database_url, monkeypatch):
+    monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
+    get_settings.cache_clear()
+    assert api.get("/api/health").status_code == 200
+    with psycopg.connect(database_url) as conn:
+        assert conn.execute("SELECT count FROM rate_limits").fetchone() == (1,)
+        conn.execute("UPDATE rate_limits SET count = 60")
+    assert api.get("/api/health").status_code == 429
+    # The container probe is only reachable inside the private network and stays unlimited.
+    assert api.get("/health").status_code == 200

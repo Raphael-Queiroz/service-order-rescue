@@ -234,10 +234,26 @@ async function run(browser, useFixtures) {
 
   const reception = await receptionContext.newPage();
   const technician = await technicianContext.newPage();
+  const policyViolations = [];
+  for (const page of [reception, technician]) {
+    page.on("console", (message) => {
+      if (message.text().includes("Content Security Policy")) policyViolations.push(message.text());
+    });
+  }
 
   // 1. Unauthenticated GET / must return HTTP 200 and render the 1-click role plate.
   const entryResponse = await reception.goto(base);
   assert.equal(entryResponse.status(), 200);
+  await reception.getByText("do not enter real data", { exact: false }).waitFor({ timeout: 10_000 });
+  const entryHeaders = entryResponse.headers();
+  const policy = entryHeaders["content-security-policy"] || "";
+  for (const directive of [
+    "default-src 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
+  ]) {
+    assert.ok(policy.includes(directive), `Missing Content-Security-Policy directive: ${directive}`);
+  }
+  assert.equal(entryHeaders["x-content-type-options"], "nosniff");
+  assert.equal(entryHeaders["referrer-policy"], "strict-origin-when-cross-origin");
   const enterReception = reception.getByRole("button", { name: "Enter as Reception" });
   const enterTechnician = reception.getByRole("button", { name: "Enter as Technician" });
   await enterReception.waitFor();
@@ -516,6 +532,7 @@ async function run(browser, useFixtures) {
     console.log("Live two-role workflow (Reception + Technician, editable technician, photo, 409, PDF) passed.");
   }
 
+  assert.deepEqual(policyViolations, [], "The pages must load without Content-Security-Policy violations.");
   await Promise.all([receptionContext.close(), technicianContext.close()]);
 }
 
