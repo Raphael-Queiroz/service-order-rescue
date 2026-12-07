@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "apps/web/app/globals.css"
+        ],
+        "createdAt": "2026-12-07T12:52:46.304Z",
+        "reason": "Gaveta file-tab motif: the coloured top edge on the folder tabs (.tab, .card-tab) is the approved preview design; user approved the direction ('Aprovo, leve ao app')"
+      }
+    ]
+  }
+}
