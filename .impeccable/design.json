@@ -1,0 +1,363 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-06T16:46:56.442Z",
+  "title": "Design System: Ipe Repair Workshop",
+  "extensions": {
+    "colorMeta": {
+      "ice": {
+        "role": "neutral",
+        "displayName": "Page Canvas",
+        "tonalRamp": [
+          "oklch(15% 0.0008 165.1)",
+          "oklch(26% 0.0014 165.1)",
+          "oklch(38% 0.0021 165.1)",
+          "oklch(49% 0.0025 165.1)",
+          "oklch(61% 0.0025 165.1)",
+          "oklch(72% 0.0019 165.1)",
+          "oklch(84% 0.0012 165.1)",
+          "oklch(95% 0.0005 165.1)"
+        ]
+      },
+      "sheet": {
+        "role": "neutral",
+        "displayName": "Paper Sheet",
+        "tonalRamp": [
+          "oklch(15% 0.0009 128.5)",
+          "oklch(26% 0.0016 128.5)",
+          "oklch(38% 0.0023 128.5)",
+          "oklch(49% 0.0028 128.5)",
+          "oklch(61% 0.0028 128.5)",
+          "oklch(72% 0.0022 128.5)",
+          "oklch(84% 0.0013 128.5)",
+          "oklch(95% 0.0006 128.5)"
+        ]
+      },
+      "recess": {
+        "role": "neutral",
+        "displayName": "Illustration Recess",
+        "tonalRamp": [
+          "oklch(15% 0.0019 153.8)",
+          "oklch(26% 0.0034 153.8)",
+          "oklch(38% 0.0049 153.8)",
+          "oklch(49% 0.0058 153.8)",
+          "oklch(61% 0.0058 153.8)",
+          "oklch(72% 0.0045 153.8)",
+          "oklch(84% 0.0028 153.8)",
+          "oklch(95% 0.0012 153.8)"
+        ]
+      },
+      "hover": {
+        "role": "neutral",
+        "displayName": "Row Hover",
+        "tonalRamp": [
+          "oklch(15% 0.0022 145.5)",
+          "oklch(26% 0.0040 145.5)",
+          "oklch(38% 0.0057 145.5)",
+          "oklch(49% 0.0068 145.5)",
+          "oklch(61% 0.0068 145.5)",
+          "oklch(72% 0.0053 145.5)",
+          "oklch(84% 0.0033 145.5)",
+          "oklch(95% 0.0014 145.5)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "tonalRamp": [
+          "oklch(15% 0.0022 164.4)",
+          "oklch(26% 0.0040 164.4)",
+          "oklch(38% 0.0057 164.4)",
+          "oklch(49% 0.0068 164.4)",
+          "oklch(61% 0.0068 164.4)",
+          "oklch(72% 0.0053 164.4)",
+          "oklch(84% 0.0033 164.4)",
+          "oklch(95% 0.0015 164.4)"
+        ]
+      },
+      "secondary": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "tonalRamp": [
+          "oklch(15% 0.0049 164.3)",
+          "oklch(26% 0.0087 164.3)",
+          "oklch(38% 0.0125 164.3)",
+          "oklch(49% 0.0148 164.3)",
+          "oklch(61% 0.0148 164.3)",
+          "oklch(72% 0.0116 164.3)",
+          "oklch(84% 0.0072 164.3)",
+          "oklch(95% 0.0032 164.3)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Divider",
+        "tonalRamp": [
+          "oklch(15% 0.0025 151.9)",
+          "oklch(26% 0.0045 151.9)",
+          "oklch(38% 0.0065 151.9)",
+          "oklch(49% 0.0077 151.9)",
+          "oklch(61% 0.0077 151.9)",
+          "oklch(72% 0.0060 151.9)",
+          "oklch(84% 0.0037 151.9)",
+          "oklch(95% 0.0017 151.9)"
+        ]
+      },
+      "border-input": {
+        "role": "neutral",
+        "displayName": "Field Border",
+        "tonalRamp": [
+          "oklch(15% 0.0066 155.5)",
+          "oklch(26% 0.0119 155.5)",
+          "oklch(38% 0.0170 155.5)",
+          "oklch(49% 0.0202 155.5)",
+          "oklch(61% 0.0202 155.5)",
+          "oklch(72% 0.0158 155.5)",
+          "oklch(84% 0.0099 155.5)",
+          "oklch(95% 0.0044 155.5)"
+        ]
+      },
+      "border-btn": {
+        "role": "neutral",
+        "displayName": "Button Border",
+        "tonalRamp": [
+          "oklch(15% 0.0050 155.4)",
+          "oklch(26% 0.0090 155.4)",
+          "oklch(38% 0.0128 155.4)",
+          "oklch(49% 0.0153 155.4)",
+          "oklch(61% 0.0153 155.4)",
+          "oklch(72% 0.0119 155.4)",
+          "oklch(84% 0.0075 155.4)",
+          "oklch(95% 0.0033 155.4)"
+        ]
+      },
+      "orange": {
+        "role": "primary",
+        "displayName": "Service Orange",
+        "tonalRamp": [
+          "oklch(15% 0.0461 41.0)",
+          "oklch(26% 0.0799 41.0)",
+          "oklch(38% 0.1167 41.0)",
+          "oklch(49% 0.1506 41.0)",
+          "oklch(61% 0.1768 41.0)",
+          "oklch(72% 0.1379 41.0)",
+          "oklch(84% 0.0866 41.0)",
+          "oklch(95% 0.0261 41.0)"
+        ]
+      },
+      "orange-hover": {
+        "role": "primary",
+        "displayName": "Service Orange Hover",
+        "tonalRamp": [
+          "oklch(15% 0.0451 42.1)",
+          "oklch(26% 0.0782 42.1)",
+          "oklch(38% 0.1143 42.1)",
+          "oklch(49% 0.1474 42.1)",
+          "oklch(61% 0.1482 42.1)",
+          "oklch(72% 0.1156 42.1)",
+          "oklch(84% 0.0726 42.1)",
+          "oklch(95% 0.0263 42.1)"
+        ]
+      },
+      "status-open": {
+        "role": "secondary",
+        "displayName": "Open Gray",
+        "tonalRamp": [
+          "oklch(15% 0.0053 175.4)",
+          "oklch(26% 0.0095 175.4)",
+          "oklch(38% 0.0135 175.4)",
+          "oklch(49% 0.0161 175.4)",
+          "oklch(61% 0.0161 175.4)",
+          "oklch(72% 0.0125 175.4)",
+          "oklch(84% 0.0078 175.4)",
+          "oklch(95% 0.0035 175.4)"
+        ]
+      },
+      "status-progress": {
+        "role": "secondary",
+        "displayName": "In Progress Orange-Brown",
+        "tonalRamp": [
+          "oklch(15% 0.0456 41.5)",
+          "oklch(26% 0.0791 41.5)",
+          "oklch(38% 0.1157 41.5)",
+          "oklch(49% 0.1492 41.5)",
+          "oklch(61% 0.1653 41.5)",
+          "oklch(72% 0.1289 41.5)",
+          "oklch(84% 0.0810 41.5)",
+          "oklch(95% 0.0262 41.5)"
+        ]
+      },
+      "status-done": {
+        "role": "secondary",
+        "displayName": "Completed Green",
+        "tonalRamp": [
+          "oklch(15% 0.0290 153.1)",
+          "oklch(26% 0.0519 153.1)",
+          "oklch(38% 0.0739 153.1)",
+          "oklch(49% 0.0880 153.1)",
+          "oklch(61% 0.0880 153.1)",
+          "oklch(72% 0.0686 153.1)",
+          "oklch(84% 0.0431 153.1)",
+          "oklch(95% 0.0193 153.1)"
+        ]
+      },
+      "focus": {
+        "role": "secondary",
+        "displayName": "Focus Blue",
+        "tonalRamp": [
+          "oklch(15% 0.0189 236.4)",
+          "oklch(26% 0.0338 236.4)",
+          "oklch(38% 0.0481 236.4)",
+          "oklch(49% 0.0573 236.4)",
+          "oklch(61% 0.0573 236.4)",
+          "oklch(72% 0.0446 236.4)",
+          "oklch(84% 0.0280 236.4)",
+          "oklch(95% 0.0126 236.4)"
+        ]
+      },
+      "success": {
+        "role": "secondary",
+        "displayName": "Success Green",
+        "tonalRamp": [
+          "oklch(15% 0.0127 165.0)",
+          "oklch(26% 0.0228 165.0)",
+          "oklch(38% 0.0324 165.0)",
+          "oklch(49% 0.0386 165.0)",
+          "oklch(61% 0.0386 165.0)",
+          "oklch(72% 0.0301 165.0)",
+          "oklch(84% 0.0189 165.0)",
+          "oklch(95% 0.0085 165.0)"
+        ]
+      },
+      "error": {
+        "role": "secondary",
+        "displayName": "Error Red",
+        "tonalRamp": [
+          "oklch(15% 0.0427 34.3)",
+          "oklch(26% 0.0764 34.3)",
+          "oklch(38% 0.1088 34.3)",
+          "oklch(49% 0.1296 34.3)",
+          "oklch(61% 0.1296 34.3)",
+          "oklch(72% 0.1010 34.3)",
+          "oklch(84% 0.0635 34.3)",
+          "oklch(95% 0.0253 34.3)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Page Heading",
+        "purpose": "Equipment titles and primary page headings."
+      },
+      "headline": {
+        "displayName": "Section Heading",
+        "purpose": "Section headings and role names."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Operational copy, customer reports, and form values."
+      },
+      "label": {
+        "displayName": "Control Label",
+        "purpose": "Button text and form labels."
+      },
+      "data": {
+        "displayName": "Order Data",
+        "purpose": "Order numbers, list timestamps, and pagination counts."
+      }
+    },
+    "breakpoints": [
+      {
+        "name": "header-wrap",
+        "value": "960px"
+      },
+      {
+        "name": "service-desk-mobile",
+        "value": "740px"
+      },
+      {
+        "name": "before-mobile",
+        "value": "520px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The filled orange action for the current task.",
+      "html": "<button class=\"ds-primary\" type=\"button\">New order</button>",
+      "css": ".ds-primary { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 9px 15px; border-radius: 3px; border: 1px solid var(--border-btn, #8e9891); background: transparent; color: var(--ink, #212523); font: 600 14px/1.3 var(--sans, Arial, Helvetica, sans-serif); cursor: pointer; } .ds-primary:hover { text-decoration: underline; } .ds-primary:disabled { opacity: .55; cursor: not-allowed; } .ds-primary:focus-visible { outline: 3px solid var(--focus, #385e75); outline-offset: 3px; } .ds-primary { background: var(--orange, #ff7944); border-color: var(--orange, #ff7944); } .ds-primary:hover { background: var(--orange-hover, #ff8f62); border-color: var(--orange-hover, #ff8f62); }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "An outlined action for supporting work.",
+      "html": "<button class=\"ds-secondary\" type=\"button\">Save progress</button>",
+      "css": ".ds-secondary { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 9px 15px; border-radius: 3px; border: 1px solid var(--border-btn, #8e9891); background: transparent; color: var(--ink, #212523); font: 600 14px/1.3 var(--sans, Arial, Helvetica, sans-serif); cursor: pointer; } .ds-secondary:hover { text-decoration: underline; } .ds-secondary:disabled { opacity: .55; cursor: not-allowed; } .ds-secondary:focus-visible { outline: 3px solid var(--focus, #385e75); outline-offset: 3px; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "text-field",
+      "description": "An externally labeled text input with a fine border and visible focus.",
+      "html": "<div class=\"ds-field\"><label for=\"ds-customer\">Customer</label><input id=\"ds-customer\" type=\"text\" value=\"Horizon Stationery\"></div>",
+      "css": ".ds-field { color: var(--ink, #212523); font: 16px/1.45 var(--sans, Arial, Helvetica, sans-serif); } .ds-field label { display: block; margin-bottom: 6px; font-size: 14px; line-height: 1.3; font-weight: 600; } .ds-field input { box-sizing: border-box; width: 100%; min-height: 44px; font: inherit; color: inherit; background: var(--sheet, #fafbf9); border: 1px solid var(--border-input, #7a877e); border-radius: 2px; padding: 10px 12px; } .ds-field input::placeholder { color: var(--secondary, #505a55); opacity: 1; } .ds-field input[aria-invalid=\"true\"] { border-color: var(--error, #8c301b); } .ds-field input:focus-visible { outline: 3px solid var(--focus, #385e75); outline-offset: 3px; }"
+    },
+    {
+      "name": "Desk Navigation",
+      "kind": "nav",
+      "description": "Plain-text navigation with an underline for the current page.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Service desk\"><a href=\"#orders\" aria-current=\"page\">Orders</a><a href=\"#new-order\">New order</a></nav>",
+      "css": ".ds-nav { display: flex; align-items: center; gap: 22px; } .ds-nav a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink, #212523); font: 14px/1.45 var(--sans, Arial, Helvetica, sans-serif); text-decoration: none; } .ds-nav a[aria-current=\"page\"] { font-weight: 600; text-decoration: underline; } .ds-nav a:hover { text-decoration: underline; } .ds-nav a:focus-visible { outline: 3px solid var(--focus, #385e75); outline-offset: 3px; }"
+    },
+    {
+      "name": "Status Label",
+      "kind": "chip",
+      "refersTo": "status-label",
+      "description": "Text labels with distinct colored left rules for the three order states.",
+      "html": "<div class=\"ds-status-set\"><span class=\"ds-status\" data-status=\"open\">Open</span><span class=\"ds-status\">In progress</span><span class=\"ds-status\" data-status=\"completed\">Completed</span></div>",
+      "css": ".ds-status { display: inline-flex; align-items: center; border-left: 3px solid var(--status-progress, #d65d29); padding-left: 9px; font: 600 13px/1.3 var(--sans, Arial, Helvetica, sans-serif); white-space: nowrap; color: var(--ink, #212523); } .ds-status[data-status=\"open\"] { border-color: var(--status-open, #85928e); } .ds-status[data-status=\"completed\"] { border-color: var(--status-done, #39744d); } .ds-status-set { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }"
+    },
+    {
+      "name": "Order Row",
+      "kind": "custom",
+      "refersTo": "order-row",
+      "description": "A ledger row with order number, customer, equipment, status, and update time.",
+      "html": "<a class=\"ds-row\" href=\"#order-1042\"><span class=\"ds-id\">#1042</span><span class=\"ds-customer\"><strong>Horizon Stationery</strong><small>The paper jams on the second page.</small></span><span>Laser printer</span><span class=\"ds-status\" data-status=\"open\">Open</span><time datetime=\"2026-12-06T10:52:00-03:00\">06/12/2026, 10:52</time></a>",
+      "css": ".ds-status { display: inline-flex; align-items: center; border-left: 3px solid var(--status-progress, #d65d29); padding-left: 9px; font: 600 13px/1.3 var(--sans, Arial, Helvetica, sans-serif); white-space: nowrap; color: var(--ink, #212523); } .ds-status[data-status=\"open\"] { border-color: var(--status-open, #85928e); } .ds-status[data-status=\"completed\"] { border-color: var(--status-done, #39744d); } .ds-row { box-sizing: border-box; display: grid; grid-template-columns: 0.7fr 2.1fr 1.2fr 1fr 0.65fr; align-items: center; gap: 14px; min-height: 74px; padding: 14px 16px; border-top: 1px solid var(--line, #c5cac6); color: var(--ink, #212523); background: var(--sheet, #fafbf9); font: 16px/1.45 var(--sans, Arial, Helvetica, sans-serif); text-decoration: none; } .ds-row:hover { background: var(--hover, #e8ece8); } .ds-row > * { min-width: 0; overflow-wrap: anywhere; } .ds-row strong { display: block; font-size: 18px; line-height: 1.3; letter-spacing: -0.025em; } .ds-row small { display: block; color: var(--secondary, #505a55); font-size: 13px; line-height: 1.4; } .ds-id, .ds-row time { font: 14px/1.3 var(--data, Consolas, \"Courier New\", monospace); font-variant-numeric: tabular-nums; } .ds-row:focus-visible { outline: 3px solid var(--focus, #385e75); outline-offset: 3px; }"
+    },
+    {
+      "name": "Equipment Summary",
+      "kind": "card",
+      "refersTo": "equipment-plate",
+      "description": "The text side of the ruled equipment plate.",
+      "html": "<article class=\"ds-plate\"><div class=\"ds-summary\"><div class=\"ds-order-line\"><span class=\"ds-order-id\">Order #1042</span><span class=\"ds-status\" data-status=\"open\">Open</span></div><h1>Laser printer</h1><dl><dt>Customer report</dt><dd>The paper jams on the second page.</dd></dl></div></article>",
+      "css": ".ds-status { display: inline-flex; align-items: center; border-left: 3px solid var(--status-progress, #d65d29); padding-left: 9px; font: 600 13px/1.3 var(--sans, Arial, Helvetica, sans-serif); white-space: nowrap; color: var(--ink, #212523); } .ds-status[data-status=\"open\"] { border-color: var(--status-open, #85928e); } .ds-status[data-status=\"completed\"] { border-color: var(--status-done, #39744d); } .ds-plate { background: var(--sheet, #fafbf9); color: var(--ink, #212523); border-block: 2px solid var(--ink, #212523); font: 16px/1.45 var(--sans, Arial, Helvetica, sans-serif); } .ds-summary { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: clamp(20px, 2.3vw, 32px); } .ds-order-line { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; } .ds-order-id { font: 14px/1.3 var(--data, Consolas, \"Courier New\", monospace); font-variant-numeric: tabular-nums; } .ds-summary h1 { margin: 0; max-width: 18ch; font-size: clamp(44px, 5.3vw, 75px); font-weight: 700; line-height: 1; letter-spacing: -0.055em; overflow-wrap: anywhere; } .ds-summary dl { margin: 0; } .ds-summary dt { margin-bottom: 4px; color: var(--secondary, #505a55); font-size: 13px; line-height: 1.4; } .ds-summary dd { margin: 0; font-size: clamp(18px, 1.8vw, 25px); line-height: 1.24; letter-spacing: -0.025em; overflow-wrap: anywhere; white-space: pre-wrap; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Industrial service manual",
+    "overview": "The service desk takes its visual language from printed equipment specification sheets. Order numbers, equipment names, status labels, and repair notes carry the hierarchy. The three diagonal bars and compact Ipe Repair Workshop wordmark identify the desk.\n\nThe interface is light, flat, and practical. Broad paper surfaces, fine rules, and tight heading tracking give records a clear structure. Line artwork supports the equipment detail. Order photos retain their own frame and label as evidence attached to a specific record.",
+    "keyCharacteristics": [
+      "Flat paper surfaces with fine separators and strong structural rules.",
+      "A single service orange action and status labels with a colored left rule.",
+      "Bold sans-serif headings, monospaced order data, and technical line artwork."
+    ],
+    "rules": [
+      {
+        "name": "The Primary Action Rule",
+        "body": "Reserve the filled orange control for a single primary action on each screen or state.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "Do pair colored status rules with explicit status text.",
+      "Do reserve orange fills for the primary action and pair them with ink text.",
+      "Do use flat paper surfaces, fine dividers, and strong rules to establish hierarchy.",
+      "Do keep the Before snapshot recognizable in its own palette and shape language."
+    ],
+    "donts": []
+  }
+}
