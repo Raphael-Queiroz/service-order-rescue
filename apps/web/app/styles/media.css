@@ -1,0 +1,324 @@
+@media (max-width: 960px) {
+  .top {
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    padding-block: 8px;
+  }
+}
+
+@media (max-width: 740px) {
+  .top,
+  .header-feedback,
+  main,
+  footer {
+    width: calc(100% - 32px);
+  }
+
+  .top {
+    min-height: 56px;
+    padding-block: 8px;
+    gap: 4px 12px;
+  }
+
+  .top[data-authenticated="true"] .brand {
+    flex: 1 0 100%;
+    min-height: 34px;
+    position: relative;
+  }
+
+  .top[data-authenticated="true"] .brand::after {
+    content: "";
+    position: absolute;
+    inset: -6px 0 -4px;
+  }
+
+  .top[data-authenticated="true"] .before-link {
+    display: none;
+  }
+
+  .brand {
+    font-size: 18px;
+    gap: 7px;
+  }
+
+  .brand svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  nav {
+    gap: 12px;
+  }
+
+  nav a,
+  .before-link,
+  .link-button {
+    font-size: 13px;
+  }
+
+  .header-tools {
+    gap: 10px;
+  }
+
+  .role-bar {
+    gap: 10px;
+  }
+
+  .role-prefix {
+    display: none;
+  }
+
+  main {
+    padding-top: 10px;
+  }
+
+  .plate,
+  .role-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .role-card + .role-card {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .role-card button {
+    width: 100%;
+  }
+
+  .entry-head h1,
+  .list-head h1,
+  .intake-grid h1,
+  .access-plate h1 {
+    font-size: 40px;
+  }
+
+  .summary {
+    padding: 18px;
+    gap: 9px;
+  }
+
+  .summary h1 {
+    font-size: 44px;
+  }
+
+  .complaint {
+    font-size: 18px;
+  }
+
+  .diagram {
+    border: 0;
+    border-top: 1px solid var(--line);
+    min-height: 0;
+    padding: 8px 12px 24px;
+  }
+
+  .diagram img {
+    height: 128px;
+  }
+
+  .diagram figcaption {
+    font-size: 11px;
+  }
+
+  .specs {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .specs div {
+    padding: 9px 12px;
+  }
+
+  .specs div + div {
+    border-left: 0;
+  }
+
+  .specs div:nth-child(even) {
+    border-left: 1px solid var(--line);
+  }
+
+  .specs div:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+
+  .form-section {
+    margin-top: 21px;
+  }
+
+  .fields,
+  .report,
+  .intake-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .start-fields {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .start-fields .field {
+    flex: none;
+    max-width: none;
+  }
+
+  .work-footer {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .actions {
+    width: 100%;
+  }
+
+  .actions > * {
+    flex: 1;
+  }
+
+  .attachment {
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .upload {
+    margin-left: 0;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .labels {
+    display: none;
+  }
+
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 5px 10px;
+    padding: 12px;
+  }
+
+  .row .customer {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .row strong {
+    font-size: 17px;
+  }
+
+  .row .id {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  .row .equipment {
+    grid-column: 1;
+    grid-row: 2;
+    font-size: 13px;
+    color: var(--secondary);
+  }
+
+  .row .status {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+  }
+
+  .row time {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    font-size: 12px;
+    color: var(--secondary);
+    text-align: left;
+  }
+
+  .mobile-updated {
+    display: inline;
+  }
+
+  .filters {
+    gap: 12px;
+  }
+
+  .filters button {
+    font-size: 13px;
+    position: relative;
+  }
+
+  .filters button::after {
+    content: "";
+    position: absolute;
+    inset: 0 -5px;
+  }
+
+  .list-head {
+    padding-top: 18px;
+    align-items: center;
+  }
+
+  .intake-grid form,
+  .access-plate {
+    padding: 16px;
+  }
+
+  footer {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    padding-block: 14px;
+    min-height: 0;
+  }
+}
+
+@media print {
+  header,
+  footer,
+  .back,
+  button,
+  .button,
+  .file,
+  .skip,
+  .upload,
+  .pagination,
+  .before-link,
+  .photo-empty,
+  .photo-section[data-has-photo="false"] {
+    display: none;
+  }
+
+  main {
+    width: 100%;
+    padding: 0;
+  }
+
+  .diagram {
+    display: none;
+  }
+
+  .plate,
+  .report {
+    display: block;
+  }
+
+  .summary {
+    padding: 6px 0;
+  }
+
+  .form-section,
+  .photo-section {
+    break-inside: avoid;
+  }
+
+  .preview-image {
+    height: 240px;
+    break-inside: avoid;
+  }
+
+  .report dd {
+    margin-bottom: 15px;
+  }
+
+  body {
+    background: white;
+  }
+}
