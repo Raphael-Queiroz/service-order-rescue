@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { ApiError, json, request, type Order } from "../../../lib/orders";
-import { DeskRolePlate } from "../../desk-role-plate";
-import { Field, fieldError, Notice, ResumeDeskSession, validationProps } from "../../order-ui";
-import { useSession } from "../../session-context";
+import { ApiError, json, request, type Order } from "../../../../lib/orders";
+import { DeskRolePlate } from "../../../desk-role-plate";
+import { Field, fieldError, Notice, ResumeDeskSession, validationProps } from "../../../order-ui";
+import { useSession } from "../../../session-context";
+import { useDesk } from "../../desk-context";
 
 const fields = [
   { name: "customer_name", label: "Customer", limit: 100, placeholder: "Customer or company name" },
@@ -19,6 +20,7 @@ const emptyDraft = { customer_name: "", equipment: "", reported_issue: "" };
 export default function NewOrderPage() {
   const router = useRouter();
   const { role, ready, pendingRole, authError, focusDeskHeading, selectRole, handleUnauthorized } = useSession();
+  const { recordOwn, takeOpenFocus } = useDesk();
   const [error, setError] = useState<Error | null>(null);
   const [pending, setPending] = useState(false);
   const [draft, setDraft] = useState(emptyDraft);
@@ -29,7 +31,8 @@ export default function NewOrderPage() {
   const deskHeading = useCallback((element: HTMLHeadingElement | null) => {
     heading.current = element;
     focusDeskHeading(element);
-  }, [focusDeskHeading]);
+    if (element && takeOpenFocus()) element.focus();
+  }, [focusDeskHeading, takeOpenFocus]);
   const focusAfterResume = useRef(false);
 
   useEffect(() => {
@@ -65,17 +68,16 @@ export default function NewOrderPage() {
 
   if (role === "technician") {
     return (
-      <>
-        <Link className="back" href="/">← Service orders</Link>
-        <section className="access-plate" aria-labelledby="new-order-access-title">
-          <h1 id="new-order-access-title" ref={deskHeading} tabIndex={-1}>New service order</h1>
+      <section className="file paper" aria-labelledby="new-order-access-title">
+        <div className="access-plate">
+          <h2 id="new-order-access-title" ref={deskHeading} tabIndex={-1}>New service order</h2>
           <p className="access-copy" role="status">Only Reception can open new service orders.</p>
           <Notice error={authError} />
           <div className="actions">
-            <Link className="button" href="/">Back to orders</Link>
+            <Link className="btn" href="/">Back to orders</Link>
             <button
               type="button"
-              className="primary"
+              className="btn primary"
               disabled={pendingRole !== null}
               aria-busy={pendingRole === "reception"}
               onClick={() => void selectRole("reception")}
@@ -83,8 +85,8 @@ export default function NewOrderPage() {
               {pendingRole === "reception" ? "Switching…" : "Switch to Reception"}
             </button>
           </div>
-        </section>
-      </>
+        </div>
+      </section>
     );
   }
 
@@ -94,6 +96,7 @@ export default function NewOrderPage() {
     setError(null);
     try {
       const order = await request<Order>("", json("POST", draft));
+      recordOwn(order);
       router.push("/orders/" + order.number);
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 401) {
@@ -108,47 +111,51 @@ export default function NewOrderPage() {
   }
 
   return (
-    <>
-      <Link className="back" href="/">← Service orders</Link>
-      <div className="intake-grid">
-        <h1 ref={deskHeading} tabIndex={-1}>New service order</h1>
-        <form ref={form} onSubmit={create} noValidate>
-          {error && (
-            <div ref={errorSummary} tabIndex={-1}>
-              <Notice error={error} />
-            </div>
-          )}
-          <fieldset disabled={pending}>
-            {fields.map(({ name, label, limit, placeholder }) => {
-              const message = fieldError(error, name);
-              const props = {
-                id: name,
-                name,
-                maxLength: limit,
-                placeholder,
-                required: true,
-                value: draft[name],
-                onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-                  const value = event.target.value;
-                  setDraft((current) => ({ ...current, [name]: value }));
-                },
-                ...validationProps(name, message),
-              };
-              return (
-                <Field key={name} name={name} label={label} message={message}>
-                  {name === "reported_issue" ? <textarea {...props} rows={5} /> : <input {...props} />}
-                </Field>
-              );
-            })}
-            <div className="actions">
-              <button className="button primary" type="submit" aria-busy={pending}>
-                {pending ? "Creating…" : "Create order"}
-              </button>
-              <Link className="button" href="/">Cancel</Link>
-            </div>
-          </fieldset>
-        </form>
-      </div>
-    </>
+    <section className="file paper" aria-labelledby="intake-title">
+      <form ref={form} className="intake" onSubmit={create} noValidate>
+        <div className="service-head">
+          <h2 id="intake-title" ref={deskHeading} tabIndex={-1}>Check in a new order</h2>
+        </div>
+        {error && (
+          <div ref={errorSummary} tabIndex={-1}>
+            <Notice error={error} />
+          </div>
+        )}
+        <fieldset className="intake" disabled={pending}>
+          <div className="row">
+            {fields.slice(0, 2).map((field) => fieldFor(field))}
+          </div>
+          {fieldFor(fields[2])}
+          <div className="actions">
+            <button className="btn primary" type="submit" aria-busy={pending}>
+              {pending ? "Creating…" : "Create order"}
+            </button>
+            <Link className="btn" href="/" scroll={false}>Cancel</Link>
+          </div>
+        </fieldset>
+      </form>
+    </section>
   );
+
+  function fieldFor({ name, label, limit, placeholder }: (typeof fields)[number]) {
+    const message = fieldError(error, name);
+    const props = {
+      id: name,
+      name,
+      maxLength: limit,
+      placeholder,
+      required: true,
+      value: draft[name],
+      onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        const value = event.target.value;
+        setDraft((current) => ({ ...current, [name]: value }));
+      },
+      ...validationProps(name, message),
+    };
+    return (
+      <Field key={name} name={name} label={label} message={message}>
+        {name === "reported_issue" ? <textarea {...props} rows={4} /> : <input {...props} />}
+      </Field>
+    );
+  }
 }

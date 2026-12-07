@@ -3,7 +3,7 @@ import { ApiError, fetchReport, roleLabels, statusLabels, type Role, type Status
 import { useSession } from "./session-context";
 
 export function StatusBadge({ status }: { status: Status }) {
-  return <span className="status" data-s={statusLabels[status]}>{statusLabels[status]}</span>;
+  return <span className="status" data-s={status}>{statusLabels[status]}</span>;
 }
 
 export function Notice({ error, children }: { error?: Error | null; children?: ReactNode }) {
@@ -62,7 +62,7 @@ export function ReportDownload({
 
   return (
     <>
-      <a className="button primary" href={href} aria-busy={pending} aria-disabled={pending || undefined} onClick={download}>
+      <a className="btn primary" href={href} aria-busy={pending} aria-disabled={pending || undefined} onClick={download}>
         Download report (PDF)
       </a>
       {error && <div className="download-feedback"><Notice error={error} /></div>}
@@ -87,14 +87,16 @@ export function ResumeDeskSession({
   }
 
   return (
-    <section className="access-plate" aria-labelledby="expired-session-title">
-      <h1 id="expired-session-title" ref={heading} tabIndex={-1}>Session expired</h1>
-      <p className="access-copy">{children}</p>
-      <Notice error={authError} />
-      <button className="primary" type="button" disabled={pendingRole !== null} aria-busy={pendingRole === role} onClick={resume}>
-        {pendingRole ? "Resuming…" : `Resume as ${roleLabels[role]}`}
-      </button>
-    </section>
+    <div className="desk-page">
+      <section className="access-plate" aria-labelledby="expired-session-title">
+        <h1 id="expired-session-title" ref={heading} tabIndex={-1}>Session expired</h1>
+        <p className="access-copy">{children}</p>
+        <Notice error={authError} />
+        <button className="btn primary" type="button" disabled={pendingRole !== null} aria-busy={pendingRole === role} onClick={resume}>
+          {pendingRole ? "Resuming…" : `Resume as ${roleLabels[role]}`}
+        </button>
+      </section>
+    </div>
   );
 }
 

@@ -50,6 +50,18 @@ async function expectFocus(page, label) {
   );
 }
 
+// The open file's status, read from its tab (the drawer shows each status on the tab).
+function openStatus(page) {
+  return page.locator('.tab[aria-current="page"] .status');
+}
+
+async function expectOpenStatus(page, label) {
+  await page.waitForFunction(
+    (text) => document.querySelector('.tab[aria-current="page"] .status')?.textContent === text,
+    label,
+  );
+}
+
 async function setupFixtureRoutes(context) {
   let activeRole = null;
   let expireIntake = false;
@@ -175,7 +187,7 @@ async function verifyBeforeRoute(browser) {
     assert.equal(sessionChecks, 0, "The Before prototype must not check the desk session");
 
     await rescueLink.click();
-    await techBefore.getByRole("heading", { name: "Choose a desk role" }).waitFor();
+    await techBefore.getByRole("heading", { name: "Choose a desk" }).waitFor();
     assert.equal(sessionChecks, 1, "Entering the rescued app must check the desk session");
   } finally {
     await Promise.all([techBefore.context().close(), receptionBefore.context().close()]);
@@ -233,11 +245,11 @@ async function run(browser, useFixtures) {
 
   // 2. Sign in as Reception and check 360 px header, list, and /orders/new validation.
   await enterReception.press("Enter");
-  await expectFocus(reception, "Service orders");
+  await expectFocus(reception, "Service files");
   const row = reception.getByRole("link", { name: /#1042/ });
   await row.waitFor();
   const newOrderLink = reception.getByRole("main").getByRole("link", { name: "New order" });
-  const switchRoleBtn = reception.getByRole("banner").getByRole("button", { name: "Switch role" });
+  const switchRoleBtn = reception.getByRole("banner").getByRole("button", { name: "Switch desk" });
   await fits(reception, switchRoleBtn, row, newOrderLink);
 
   if (useFixtures) {
@@ -245,10 +257,26 @@ async function run(browser, useFixtures) {
     await inProgressFilter.click();
     await row.click();
     await reception.getByRole("heading", { name: "Laser printer" }).waitFor();
-    await reception.getByRole("link", { name: "← Service orders" }).click();
-    await inProgressFilter.waitFor();
+    assert.equal(await openStatus(reception).innerText(), "In progress");
+    await fits(reception, row);
+    // The open tab closes its file; the filter stays as it was.
+    await row.click();
+    await reception.getByRole("heading", { name: "Laser printer" }).waitFor({ state: "detached" });
     assert.equal(await inProgressFilter.getAttribute("aria-pressed"), "true");
     await reception.getByRole("button", { name: "All", exact: true }).click();
+
+    // Search filters the loaded files in the browser and explains an empty drawer.
+    await reception.keyboard.press("/");
+    const search = reception.getByLabel("Find an order");
+    await reception.waitForFunction(() => document.activeElement?.id === "order-search");
+    await search.fill("router");
+    await reception.getByText("No service files match “router”.", { exact: false }).waitFor();
+    assert.equal(await row.count(), 0);
+    await reception.getByRole("button", { name: "Clear search" }).click();
+    await row.waitFor();
+    await search.fill("horizon");
+    await row.waitFor();
+    await search.fill("");
 
     const missing = await receptionContext.newPage();
     await missing.route("**/api/orders/909090", (route) =>
@@ -258,7 +286,7 @@ async function run(browser, useFixtures) {
     await expectFocus(missing, "Order #909090 not found");
     assert.equal(await missing.getByRole("button", { name: "Try again" }).count(), 0);
     await missing.getByRole("link", { name: "Back to service orders" }).press("Enter");
-    await missing.getByRole("heading", { name: "Service orders" }).waitFor();
+    await missing.getByRole("heading", { name: "Service files" }).waitFor();
     await missing.close();
     await verifyReportSessionRecovery(receptionContext);
   }
@@ -309,7 +337,7 @@ async function run(browser, useFixtures) {
   );
   await fits(
     technician,
-    technician.getByRole("banner").getByRole("button", { name: "Switch role" }),
+    technician.getByRole("banner").getByRole("button", { name: "Switch desk" }),
     technician.getByRole("link", { name: /#1042/ }),
   );
 
@@ -330,7 +358,7 @@ async function run(browser, useFixtures) {
     assert.ok(Number(orderUrl.split("/").at(-1)) > 1042);
 
     // Reception sees Open waiting notice with no Start service button.
-    await reception.getByText("Open", { exact: true }).waitFor();
+    await expectOpenStatus(reception, "Open");
     await reception
       .getByText("This order is open and waiting for a technician to start bench work.")
       .waitFor();
@@ -345,13 +373,13 @@ async function run(browser, useFixtures) {
     const startButton = technician.getByRole("button", { name: "Start service" });
     await fits(technician, techInput, startButton);
     await startButton.press("Enter");
-    await expectFocus(technician, "Service record");
-    await technician.getByText("In progress", { exact: true }).waitFor();
+    await expectFocus(technician, "Bench record");
+    await expectOpenStatus(technician, "In progress");
     await technician.getByRole("definition").filter({ hasText: customTechnician }).waitFor();
 
     // Reception reloads and sees In progress + custom technician name (read-only).
     await reception.reload();
-    await reception.getByText("In progress", { exact: true }).waitFor();
+    await expectOpenStatus(reception, "In progress");
     await reception.getByRole("definition").filter({ hasText: customTechnician }).waitFor();
   } else {
     await technician.goto(orderUrl);
@@ -400,10 +428,14 @@ async function run(browser, useFixtures) {
       mimeType: "image/png",
       buffer: samplePng,
     });
-    await technician.getByRole("button", { name: "Attach photo before closing" }).waitFor();
-    assert.equal(await complete.count(), 0);
-    await technician.getByRole("button", { name: "Complete without saving this photo" }).waitFor();
-    await technician.getByRole("button", { name: "Save photo" }).click();
+    await technician.getByText("bench-check.png chosen, not saved yet.").waitFor();
+    // Completing with a chosen but unsaved photo asks first, with one primary action.
+    await complete.click();
+    const savePhotoAndComplete = technician.getByRole("button", { name: "Save photo and complete" });
+    await savePhotoAndComplete.waitFor();
+    await technician.getByRole("button", { name: "Complete without this photo" }).waitFor();
+    await fits(technician, savePhotoAndComplete);
+    await technician.getByRole("button", { name: "Save photo", exact: true }).click();
     await technician.getByText("Photo saved.").waitFor();
     const preview = technician.locator(".preview-image");
     await technician.waitForFunction(() => document.querySelector(".preview-image")?.naturalWidth > 0);
@@ -446,10 +478,10 @@ async function run(browser, useFixtures) {
     await checklist.check();
     await testResult.fill(result);
     await complete.press("Enter");
-    await expectFocus(technician, "Service report");
+    await expectFocus(technician, "Bench record");
     assert.equal(await preview.getAttribute("src"), photoUrl);
     assert.equal(photoRequests.length, 0);
-    await technician.getByText("Completed", { exact: true }).waitFor();
+    await expectOpenStatus(technician, "Completed");
     await technician
       .getByText("Order completed. Final PDF report download is restricted to Reception.")
       .waitFor();
@@ -461,7 +493,7 @@ async function run(browser, useFixtures) {
     // Reception reloads at desktop width, inspects completed report + photo, and downloads PDF.
     await reception.setViewportSize({ width: 1440, height: 900 });
     await reception.reload();
-    await reception.getByText("Completed", { exact: true }).waitFor();
+    await expectOpenStatus(reception, "Completed");
     await reception.getByRole("definition").filter({ hasText: result }).waitFor();
     await reception.locator(".preview-image").waitFor();
     await reception.getByRole("link", { name: "Read accessible report (HTML)" }).click();
