@@ -1,5 +1,6 @@
 "use client";
 
+import { useSelectedLayoutSegment } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { getSession, loginAs, logoutSession, type Role } from "../lib/orders";
 
@@ -18,6 +19,7 @@ type SessionContextValue = {
 const SessionContext = createContext<SessionContextValue | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
+  const isBefore = useSelectedLayoutSegment() === "before";
   const [role, setRole] = useState<Role | null>(null);
   const [ready, setReady] = useState(false);
   const [pendingRole, setPendingRole] = useState<Role | "logout" | null>(null);
@@ -25,7 +27,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const deskEntryFocus = useRef(false);
 
   useEffect(() => {
-    if (ready) return;
+    if (isBefore || ready) return;
     const controller = new AbortController();
     getSession(controller.signal)
       .then((currentRole) => {
@@ -40,7 +42,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         }
       });
     return () => controller.abort();
-  }, [ready]);
+  }, [isBefore, ready]);
 
   const selectRole = useCallback(async (nextRole: Role) => {
     setPendingRole(nextRole);

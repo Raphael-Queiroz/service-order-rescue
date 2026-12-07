@@ -24,19 +24,22 @@
   article { background: white; border-radius: 16px; padding: 24px; border: 1px solid #dedfd4; }
   a { color: #245c44; }
   button.action { background: #21563f; color: white; min-height: 44px; padding: 10px 16px; border: 0; border-radius: 8px; font: 600 16px/1.2 system-ui, sans-serif; cursor: pointer; }
-  textarea { display: block; width: 100%; min-height: 110px; margin: 8px 0 12px; padding: 10px; border: 1px solid #b8c2bc; border-radius: 8px; font: inherit; }
+  textarea { display: block; width: 100%; min-height: 110px; margin: 8px 0 12px; padding: 10px; border: 1px solid #849189; border-radius: 8px; font: inherit; }
   .note { color: #4b6458; font-size: 15px; }
   #reset-status:empty { display: none; }
   #reset-status { color: #21563f; font-size: 14px; }
+  :focus-visible { outline: 3px solid #21563f; outline-offset: 3px; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 </style>
 <aside class="banner" aria-label="Prototype limitation notice">
-  <p><strong>Before snapshot — Browser-only prototype.</strong> Data is saved only in this browser's <code>localStorage</code>. Open this URL in another browser profile to see why Reception never receives Technician updates.</p>
+  <p aria-live="polite"><strong>Before snapshot — Browser-only prototype.</strong> <span id="storage-message">Data is saved only in this browser's <code>localStorage</code>. Open this URL in another browser profile to see why Reception never receives Technician updates.</span><span id="temporary-message" hidden>Browser storage is unavailable. Changes are kept in this tab until you reload or close it.</span></p>
   <button type="button" id="reset-demo" class="reset-btn">Reset local demo</button>
 </aside>
 <header><strong>Ipe Repair Workshop</strong> · Browser-only demo</header>
 <main>
   <p class="note">The workshop, customer and service record are fictional.</p>
   <p id="reset-status" role="status"></p>
+  <p id="service-status" class="visually-hidden" role="status"></p>
   <div id="screen"></div>
 </main>
 <script>
@@ -44,21 +47,48 @@
   const legacyKey = "oficina-ipe:before:1042";
   const screen = document.getElementById("screen");
   const resetStatus = document.getElementById("reset-status");
+  const serviceStatus = document.getElementById("service-status");
+  const storageMessage = document.getElementById("storage-message");
+  const temporaryMessage = document.getElementById("temporary-message");
   const initialOrder = { started: false, work: "", startedAt: null };
+  let transientOrder = null;
+  let storageUnavailable = false;
 
   function readOrder() {
-    const saved = localStorage.getItem(key);
-    return saved ? JSON.parse(saved) : initialOrder;
+    if (transientOrder) return transientOrder;
+    let raw;
+    try {
+      raw = localStorage.getItem(key);
+      storageUnavailable = false;
+    } catch {
+      storageUnavailable = true;
+      return initialOrder;
+    }
+    try {
+      const saved = JSON.parse(raw || "null");
+      return saved && typeof saved.work === "string" ? saved : initialOrder;
+    } catch {
+      return initialOrder;
+    }
   }
 
   function saveOrder(order) {
     resetStatus.textContent = "";
-    localStorage.setItem(key, JSON.stringify(order));
+    try {
+      localStorage.setItem(key, JSON.stringify(order));
+      transientOrder = null;
+    } catch {
+      transientOrder = order;
+    }
     render();
+    return transientOrder === null;
   }
 
   function render() {
     const order = readOrder();
+    const temporary = transientOrder !== null || storageUnavailable;
+    storageMessage.hidden = temporary;
+    temporaryMessage.hidden = !temporary;
     const status = order.started ? "In progress" : "Open";
     if (!["#order-1042", "#os-1042"].includes(location.hash)) {
       screen.innerHTML = '<h1>Service orders</h1><article><a href="#order-1042"><strong>Order #1042</strong> · Horizon Stationery</a><p>Laser printer · ' + status + '</p></article>';
@@ -73,23 +103,41 @@
       work.value = order.work;
       screen.querySelector("time").textContent = new Date(order.startedAt).toLocaleString("en-US", { timeZone: "America/Sao_Paulo" });
       document.getElementById("save").onclick = () => {
-        saveOrder({ ...order, work: work.value.trim() });
-        document.getElementById("feedback").textContent = "Progress saved in this browser only.";
+        const saved = saveOrder({ ...order, work: work.value.trim() });
+        document.getElementById("feedback").textContent = saved
+          ? "Progress saved in this browser only."
+          : "Progress kept in this tab until you reload or close it.";
+        document.getElementById("save").focus();
       };
     } else {
-      document.getElementById("start").onclick = () => saveOrder({
-        ...order, started: true, startedAt: new Date().toISOString(),
-      });
+      document.getElementById("start").onclick = () => {
+        saveOrder({ ...order, started: true, startedAt: new Date().toISOString() });
+        serviceStatus.textContent = "Service started. Order #1042 is in progress.";
+        document.getElementById("work").focus();
+      };
     }
   }
 
   document.getElementById("reset-demo").onclick = () => {
-    localStorage.removeItem(key);
-    localStorage.removeItem(legacyKey);
-    resetStatus.textContent = "Local browser demo reset to Open.";
+    try {
+      localStorage.removeItem(key);
+      localStorage.removeItem(legacyKey);
+      transientOrder = null;
+    } catch {
+      transientOrder = initialOrder;
+    }
+    resetStatus.textContent = transientOrder
+      ? "Demo reset in this tab. Reloading may restore earlier browser data."
+      : "Local browser demo reset to Open.";
+    serviceStatus.textContent = "";
     render();
   };
 
-  window.addEventListener("hashchange", render);
+  window.addEventListener("hashchange", () => {
+    render();
+    const heading = screen.querySelector("h1");
+    heading.tabIndex = -1;
+    heading.focus();
+  });
   render();
 </script>

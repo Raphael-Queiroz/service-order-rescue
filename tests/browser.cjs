@@ -142,6 +142,13 @@ async function verifyBeforeRoute(browser) {
   })).newPage();
 
   try {
+    let sessionChecks = 0;
+    for (const page of [techBefore, receptionBefore]) {
+      await page.route("**/api/auth/me", (route) => {
+        sessionChecks += 1;
+        return route.fulfill({ json: { role: null } });
+      });
+    }
     await Promise.all([
       techBefore.goto(base + "/before#order-1042"),
       receptionBefore.goto(base + "/before#order-1042"),
@@ -152,7 +159,9 @@ async function verifyBeforeRoute(browser) {
     await fits(techBefore, rescueLink, resetBtn, startBtn);
 
     assert.equal(await receptionBefore.locator("#status").innerText(), "Open");
-    await startBtn.click();
+    await startBtn.press("Enter");
+    await techBefore.waitForFunction(() => document.activeElement?.id === "work");
+    assert.equal(await techBefore.locator("#status").innerText(), "In progress");
     await techBefore.getByLabel("Work performed").fill(service);
     await techBefore.getByRole("button", { name: "Save progress" }).click();
     await techBefore.getByText("Progress saved in this browser only.").waitFor();
@@ -163,13 +172,39 @@ async function verifyBeforeRoute(browser) {
 
     await resetBtn.click();
     assert.equal(await techBefore.locator("#status").innerText(), "Open");
+    assert.equal(sessionChecks, 0, "The Before prototype must not check the desk session");
+
+    await rescueLink.click();
+    await techBefore.getByRole("heading", { name: "Choose a desk role" }).waitFor();
+    assert.equal(sessionChecks, 1, "Entering the rescued app must check the desk session");
   } finally {
     await Promise.all([techBefore.context().close(), receptionBefore.context().close()]);
   }
 }
 
+async function verifyBeforeStorageFallback(browser) {
+  const context = await browser.newContext({ viewport: { width: 360, height: 800 } });
+  try {
+    await context.addInitScript(() => {
+      Storage.prototype.setItem = () => { throw new DOMException("Storage denied", "SecurityError"); };
+    });
+    const page = await context.newPage();
+    await page.goto(base + "/before#order-1042");
+    await page.getByRole("button", { name: "Start service" }).click();
+    await page.getByText(/Changes are kept in this tab/).waitFor();
+    await page.getByLabel("Work performed").fill(service);
+    await page.getByRole("button", { name: "Save progress" }).click();
+    await page.getByText("Progress kept in this tab until you reload or close it.").waitFor();
+    await page.reload();
+    await page.getByRole("button", { name: "Start service" }).waitFor();
+  } finally {
+    await context.close();
+  }
+}
+
 async function run(browser, useFixtures) {
   await verifyBeforeRoute(browser);
+  await verifyBeforeStorageFallback(browser);
 
   const receptionContext = await browser.newContext({
     viewport: { width: 360, height: 800 },
