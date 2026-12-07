@@ -1,6 +1,16 @@
 # Ipe Repair Workshop service orders
 
-Ipe Repair Workshop, Horizon Stationery, Rafael Nunes, and the paper jam are fictional. This local portfolio demo follows a laser printer from reception to the technician's print test and back to reception for a PDF. The three screens are the order list, new order form, and order detail. The service desk and report use English. The browser-only demo stores each profile’s updates separately. Customer-entered text is displayed as recorded.
+This local portfolio demo shows how a browser-only repair tracker became a shared service desk. Follow order #1042 for Horizon Stationery's laser printer from a paper jam to a completed PDF report with a service photo. The workshop and all records are fictional.
+
+## Walk through order #1042
+
+[Start the local demo](#run-the-corrected-demo), then open a regular browser window for Technician and a private window for Reception. Use one window for each role. Two regular tabs in the same browser profile share a sign-in.
+
+1. **Before.** Open [the Before prototype for order #1042](http://localhost:3000/before#order-1042) in both windows. If you've used it before, click **Reset local demo** in each window. In the Technician window, click **Start service**, enter `Replaced the feed roller` in **Work performed**, and click **Save progress**. Reload both windows. Technician still sees **In progress** and the saved note. Reception still sees **Open** because the prototype keeps each browser profile's changes separate.
+2. **Share the update.** Open the [demo home](http://localhost:3000/) in both windows. Click **Enter as Technician** in the regular window and **Enter as Reception** in the private one. Open order **#1042** from the list in each window. As Technician, click **Start service**, enter the same note, and click **Save progress**. Reload the order in Reception. It now shows **In progress** and the saved note.
+3. **Finish and download the report.** As Technician, click **Choose photo**, select a JPEG or PNG up to 2 MiB, and click **Save photo**. Enter `Five pages printed without a jam` in **Test result**, check **Verification test completed**, and click **Complete order**. Reload the order in Reception and click **Download report (PDF)**. Open `service-order-1042.pdf` to see the original complaint, the work and test result, and the attached photo.
+
+Reception can also use **New order** to register another customer. The [standalone Before snapshot](demo-before/) is available separately by running `python demo-before/serve.py` with Python 3.12 and opening [order #1042 on port 3001](http://localhost:3001/#order-1042).
 
 ## Run the corrected demo
 
@@ -21,31 +31,41 @@ docker compose up --build -d --wait
 docker compose exec -T api python -m app.manage seed
 ```
 
-Open [the order list](http://localhost:3000) or [order #1042](http://localhost:3000/orders/1042). The API applies migrations at startup. The separate seed command can run repeatedly and preserves edits to order #1042. [API and database health](http://localhost:3000/api/health) is served through the same origin.
+Open the [demo home](http://localhost:3000/) to choose a role and see the order list. The API applies migrations at startup. The separate seed command can run repeatedly and preserves edits to order #1042. [API and database health](http://localhost:3000/api/health) is served through the same origin.
 
 For a phone on a trusted local network, set `WEB_BIND_IP=0.0.0.0` and include the phone-facing web origin in `ALLOWED_ORIGINS` in `.env`, then rerun `docker compose up -d --wait`. Open `http://<computer-LAN-IP>:3000` on the phone. The firewall must allow the incoming connection.
 
 For a clean rehearsal after completing order #1042, run `docker compose stop` and use a new Compose project name for both commands, such as `docker compose -p service-order-rehearsal up --build -d --wait` and `docker compose -p service-order-rehearsal exec -T api python -m app.manage seed`. The original volume remains available.
 
-## Record a 60-second walkthrough
-
-Use independent browser profiles, for example Chrome and Edge, with one window for Technician and one for Reception.
-
-1. **0–15 s.** Run `python demo-before/serve.py` from the project root with Python 3.12. Open [the initial order #1042](http://localhost:3001/#order-1042) in both profiles. In Technician, click **Start service**, enter **Replaced the feed roller**, and click **Save progress**. Refresh both windows. Technician keeps the service text and sees **In progress**. Reception still sees **Open**. Use fresh profiles or clear their site data for port 3001 to repeat this segment.
-2. **15–45 s.** Open [order 1042](http://localhost:3000/orders/1042) in both profiles. In Technician, select **Start service**, enter **Replaced the feed roller** and select **Save progress**. Try **Complete order** before entering the test. Check **Print test completed**, enter **Five pages printed without a jam** and complete the order.
-3. **45–60 s.** In Reception, refresh and select **Download report**. Open service-order-1042.pdf and show the customer's original complaint alongside the service and test result.
-
-Use **New order** to register another customer. During service, select **Choose photo**, choose a JPEG or PNG up to 2 MiB and select **Save photo**. The workbench drawing is shared across orders. The uploaded photo belongs to the individual order.
-
 ## Check restart persistence
 
-Complete order #1042 with a photo. Run `docker compose restart`, wait for the containers to come back, and reload the order. Verify the photo and download the PDF again. Use the saved version to verify that an edit returns HTTP 409 after completion:
+Complete order #1042 with a photo. Run `docker compose restart`, wait for the containers to come back, and reload the order in Reception. Verify the photo and download the PDF again. In PowerShell 7, sign in as Technician through the API and attempt an edit with the current version. The completed order should return HTTP 409.
 
 ```powershell
-$url = 'http://localhost:3000/api/orders/1042'
-$order = Invoke-RestMethod -Uri $url
-$body = @{ version = $order.version; work_performed = 'Attempted edit after completion' } | ConvertTo-Json
-Invoke-RestMethod -Uri $url -Method Patch -ContentType 'application/json; charset=utf-8' -Body $body
+$base = 'http://localhost:3000'
+$headers = @{ Origin = $base }
+$orderUrl = "$base/api/orders/1042"
+
+Invoke-RestMethod -Uri "$base/api/auth/login" -Method Post -Headers $headers `
+    -ContentType 'application/json' -Body '{"role":"technician"}' `
+    -SessionVariable technicianSession | Out-Null
+
+$order = Invoke-RestMethod -Uri $orderUrl -WebSession $technicianSession
+if ($order.status -ne 'completed') {
+    throw 'Complete order #1042 before running this check.'
+}
+
+$body = @{
+    version = $order.version
+    work_performed = 'Attempted edit after completion'
+} | ConvertTo-Json
+$response = Invoke-WebRequest -Uri $orderUrl -Method Patch -WebSession $technicianSession `
+    -Headers $headers -ContentType 'application/json' -Body $body -SkipHttpErrorCheck
+if ($response.StatusCode -ne 409) {
+    throw "Expected HTTP 409 but received $($response.StatusCode)."
+}
+$response.StatusCode
+($response.Content | ConvertFrom-Json).message
 ```
 
 ## Architecture
