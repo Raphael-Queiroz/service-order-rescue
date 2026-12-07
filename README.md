@@ -1,139 +1,157 @@
-# Ipe Repair Workshop service orders
+# Service Order Rescue
 
-This local portfolio demo shows how a browser-only repair tracker became a shared service desk. Follow order #1042 for Horizon Stationery's laser printer from a paper jam to a completed PDF report with a service photo. The workshop and all records are fictional.
+> I rebuilt a browser-only repair tracker so reception and technicians could share order updates, attach service photos, and generate a PDF report.
 
-## Walk through order #1042
+> [!NOTE]
+> **Work in progress.** The public demo is not online yet. *Ipe Repair Workshop*, its customers and every service record in this repository are fictional.
 
-[Start the local demo](#run-the-corrected-demo), then open a regular browser window for Technician and a private window for Reception. Use one window for each role. Two regular tabs in the same browser profile share a sign-in.
+![Order #1042 moving from the bench to reception and into the PDF report](docs/demo.gif)
 
-1. **Before.** Open [the Before prototype for order #1042](http://localhost:3000/before#order-1042) in both windows. If you've used it before, click **Reset local demo** in each window. In the Technician window, click **Start service**, enter `Replaced the feed roller` in **Work performed**, and click **Save progress**. Reload both windows. Technician still sees **In progress** and the saved note. Reception still sees **Open** because the prototype keeps each browser profile's changes separate.
-2. **Share the update.** Open the [demo home](http://localhost:3000/) in both windows. Click **Enter as Technician** in the regular window and **Enter as Reception** in the private one. Open order **#1042** from the list in each window. As Technician, click **Start service**, enter the same note, and click **Save progress**. Reload the order in Reception. It now shows **In progress** and the saved note.
-3. **Finish and download the report.** As Technician, click **Choose photo**, select a JPEG or PNG up to 2 MiB, and click **Save photo**. Enter `Five pages printed without a jam` in **Test result**, check **Verification test completed**, and click **Complete order**. Reload the order in Reception and click **Download report (PDF)**. Open `service-order-1042.pdf` to see the original complaint, the work and test result, and the attached photo.
+**Live demo:** coming soon · **Video (90 s):** coming soon · **Case study:** coming soon
 
-Reception can also use **New order** to register another customer. The [standalone Before snapshot](demo-before/) is available separately by running `python demo-before/serve.py` with Python 3.12 and opening [order #1042 on port 3001](http://localhost:3001/#order-1042).
+## Order #1042, before and after
 
-## Run the corrected demo
+Every screen below follows the same order: a laser printer from Horizon Stationery that jams on the second page. The technician is on the left and reception is on the right, each in its own browser profile.
 
-Start Docker Desktop and wait for the engine to become available. Run the commands below in PowerShell at the project root. This local copy includes an ignored `.env` with demo credentials. To configure a fresh copy, use these local-only values:
+**1. Before.** The technician starts #1042 and saves a note in the original prototype. Reception reloads and the order is still *Open*, because each browser keeps its own copy.
 
-```powershell
-@(
-    'POSTGRES_USER=workshop'
-    "POSTGRES_PASSWORD=$([guid]::NewGuid().ToString('N'))"
-    'POSTGRES_DB=workshop'
-    "SESSION_SECRET=$([guid]::NewGuid().ToString('N'))$([guid]::NewGuid().ToString('N'))"
-    'WEB_BIND_IP=127.0.0.1'
-) | Set-Content -LiteralPath .env -Encoding ascii
-```
+![Before: the technician sees In progress while reception still sees Open](docs/images/before-1042.png)
 
-```powershell
-docker compose up --build -d --wait
-docker compose exec -T api python -m app.manage seed
-```
+**2. After.** The technician starts #1042 in the rescued app. Reception checks for updates and sees *In progress*, with the changed fields marked.
 
-Open the [demo home](http://localhost:3000/) to choose a role and see the order list. The API applies migrations at startup. The separate seed command can run repeatedly and preserves edits to order #1042. [API and database health](http://localhost:3000/api/health) is served through the same origin.
+![After: reception sees the technician's update and the fields that changed](docs/images/after-1042.png)
 
-For a phone on a trusted local network, set `WEB_BIND_IP=0.0.0.0` and include the phone-facing web origin in `ALLOWED_ORIGINS` in `.env`, then rerun `docker compose up -d --wait`. Open `http://<computer-LAN-IP>:3000` on the phone. The firewall must allow the incoming connection.
+**3. Final outcome.** The technician attaches a photo and completes the service. Reception downloads the PDF report of #1042, photo included.
 
-For a clean rehearsal after completing order #1042, run `docker compose stop` and use a new Compose project name for both commands, such as `docker compose -p service-order-rehearsal up --build -d --wait` and `docker compose -p service-order-rehearsal exec -T api python -m app.manage seed`. The original volume remains available.
+![Final outcome: the completed order and its PDF report with the service photo](docs/images/report-1042.png)
 
-## Check restart persistence
+## The problem
 
-Complete order #1042 with a photo. Run `docker compose restart`, wait for the containers to come back, and reload the order in Reception. Verify the photo and download the PDF again. In PowerShell 7, sign in as Technician through the API and attempt an edit with the current version. The completed order should return HTTP 409.
+A small repair workshop tracked its orders in a single web page that saved everything to `localStorage`. The bench and the front counter used different computers, so a technician's progress never reached reception. Reception kept calling the bench to ask about orders, customers got conflicting answers, and there was no photo or report to hand over at pickup.
 
-```powershell
-$base = 'http://localhost:3000'
-$headers = @{ Origin = $base }
-$orderUrl = "$base/api/orders/1042"
+| | Before: browser-only prototype | After: rescued service desk |
+|---|---|---|
+| Where data lives | `localStorage` in each browser | One PostgreSQL database |
+| Reception sees the bench's work | Never | On the next load or **Check for updates** |
+| Two edits at the same time | The last browser wins silently | The second save gets HTTP 409 and a review of what changed |
+| Who can do what | Anyone can do anything | Reception checks in orders and downloads reports; the technician starts, records and completes service |
+| Service photo | None | JPEG or PNG up to 2 MiB, cleaned of EXIF and GPS data |
+| Handover document | None | PDF report with the work, the verification test and the photo |
 
-Invoke-RestMethod -Uri "$base/api/auth/login" -Method Post -Headers $headers `
-    -ContentType 'application/json' -Body '{"role":"technician"}' `
-    -SessionVariable technicianSession | Out-Null
+## What it does
 
-$order = Invoke-RestMethod -Uri $orderUrl -WebSession $technicianSession
-if ($order.status -ne 'completed') {
-    throw 'Complete order #1042 before running this check.'
-}
-
-$body = @{
-    version = $order.version
-    work_performed = 'Attempted edit after completion'
-} | ConvertTo-Json
-$response = Invoke-WebRequest -Uri $orderUrl -Method Patch -WebSession $technicianSession `
-    -Headers $headers -ContentType 'application/json' -Body $body -SkipHttpErrorCheck
-if ($response.StatusCode -ne 409) {
-    throw "Expected HTTP 409 but received $($response.StatusCode)."
-}
-$response.StatusCode
-($response.Content | ConvertFrom-Json).message
-```
+- **Two desks, one record.** The entry page lets a visitor choose the **Reception** desk or the **Technician** bench with one click. Each desk keeps its own signed session, so two browser profiles act as two people.
+- **Service files.** The desk shows orders as a drawer of numbered files with search, status filters and counts. Opening a file keeps the list in view. Unsaved bench notes survive switching between files.
+- **Bench workflow.** The technician starts service, saves progress, attaches a photo and completes the order once the verification test is recorded. If a photo was chosen but not saved, the app asks before completing.
+- **Change tracking.** Reception sees which fields changed since its last load. A conflicting edit returns the current record instead of overwriting it.
+- **Reports.** Reception downloads a PDF report or reads the same report as accessible HTML.
+- **The original bug, on purpose.** The `/before` route reproduces the browser-only prototype, so visitors can compare both versions in the same demo. The untouched original lives in `demo-before/`.
 
 ## Architecture
 
-`demo-before/` is the browser-only snapshot. The corrected Next.js app uses a same-origin server proxy configured with `API_URL`. FastAPI enforces order transitions, validates photographs, and generates the PDF from the saved record.
+```mermaid
+flowchart LR
+    B["Reception and Technician<br/>browser profiles"] --> W["web · Next.js 16<br/>pages + same-origin /api proxy"]
+    W -->|"private network"| A["api · FastAPI<br/>sessions, roles, rules, photos, PDF"]
+    A --> D[("db · PostgreSQL 18")]
+```
 
-Postgres assigns new order numbers starting at 1043. A row lock covers version and state checks and the subsequent update. The response is sent after the transaction commits. The list selects metadata. Order timestamps use timezone-aware storage and are displayed in São Paulo time.
+The browser only ever talks to one origin. Next.js forwards `/api/orders`, `/api/auth` and `/api/health` to FastAPI, which is the only component with database access. On the VPS, Cloudflare and Caddy sit in front of the web container.
+
+Each technical decision maps to something the workshop can see:
+
+- **PostgreSQL as the single source of truth:** reception and the bench always look at the same order.
+- **`SELECT ... FOR UPDATE` plus a `version` column:** one person's edit never silently erases another's.
+- **State rules as database constraints:** an order cannot be completed without the work performed, the test result and the verification check.
+- **Roles enforced in the API:** each desk can only perform its own tasks, whatever the browser sends.
+
+The full diagram, component list and request flow are in [docs/architecture.md](docs/architecture.md).
+
+## Security and public demo safeguards
+
+- **Sessions:** `HttpOnly`, `SameSite=Lax` cookies signed with HMAC-SHA256, valid for 12 hours, `Secure` behind HTTPS.
+- **Authorization:** a role matrix enforced by FastAPI on every route. Requests without a session get 401, and requests from the wrong desk get 403.
+- **CSRF:** every `POST`, `PATCH` and `PUT` must come from an allowed `Origin`.
+- **Uploads:** the real format is checked with Pillow, decompression bombs are rejected, and every photo is re-encoded to drop EXIF, GPS and trailing bytes. Photos are served with `X-Content-Type-Options: nosniff`.
+- **Abuse limits:** per-IP rate limits stored in PostgreSQL return 429 with `Retry-After`. The demo accepts at most 50 orders and 20 photos.
+- **Daily reset:** the public demo restores its three fictional orders every night.
+- **Secrets:** none in Git or in images. A gitleaks pre-commit hook blocks accidental commits.
+
+## Tech stack
+
+| Technology | Why |
+|---|---|
+| Next.js 16 and React 19 | App Router pages plus a server-side proxy, so the API needs no public port and no CORS |
+| FastAPI on Python 3.12 | Typed request validation and a small, readable API surface |
+| psycopg 3 with raw SQL | Row locks and constraints stay explicit, with no ORM in between |
+| PostgreSQL 18 | Shared data, integrity rules, and the rate-limit counters without Redis |
+| Pillow and ReportLab | Photo cleaning and the A4 PDF report |
+| Docker Compose | The same three containers locally and on the VPS |
+| GitHub Actions and GHCR | Lint, types, tests and build on every pull request; images and deploy on `main` |
+| Playwright | Two-profile browser checks of the full order workflow |
+
+## Running locally
+
+You need Docker Desktop. Run the commands below in PowerShell at the project root.
+
+1. Create a `.env` with local-only values. The keys are listed in `.env.example`.
+
+   ```powershell
+   @(
+       'POSTGRES_USER=workshop'
+       "POSTGRES_PASSWORD=$([guid]::NewGuid().ToString('N'))"
+       'POSTGRES_DB=workshop'
+       "SESSION_SECRET=$([guid]::NewGuid().ToString('N'))$([guid]::NewGuid().ToString('N'))"
+   ) | Set-Content -LiteralPath .env -Encoding ascii
+   ```
+
+2. Start the stack and load the three fictional orders. The API runs its migrations at startup, and the seed command never overwrites existing edits.
+
+   ```powershell
+   docker compose up --build -d --wait
+   docker compose exec -T api python -m app.manage seed
+   ```
+
+3. Open http://localhost:3000. Use a regular window for the Technician bench and a private window for the Reception desk, because two tabs of the same profile share one sign-in.
+
+To restore the three original orders at any time, run:
+
+```powershell
+docker compose exec -T api python -m app.manage reset
+```
+
+### Walk through order #1042
+
+1. **Before.** Open http://localhost:3000/before in both windows. In the Technician window, open **Order #1042**, click **Start service**, type a note and click **Save progress**. Reload the Reception window: the order is still **Open**.
+2. **After.** Click **Open rescued app** in both windows, then **Enter as Technician** in one and **Enter as Reception** in the other. Open file **#1042** in both. As Technician, click **Start service**, type `Replaced the feed roller.` and click **Save progress**. As Reception, click **Check for updates**.
+3. **Final outcome.** As Technician, enter a test result, check **Verification test completed**, choose a JPEG or PNG photo and click **Complete order**, then **Save photo and complete**. As Reception, click **Check for updates** and then **Download report (PDF)**.
+
+The original prototype also runs on its own with Python 3.12: `python demo-before/serve.py`, then open http://localhost:3001/#order-1042.
 
 ## Tests
 
-Run the integration suite in its separate Postgres service. Each database test also gets its own schema.
+API checks, including the PostgreSQL integration suite in its own throwaway database:
 
 ```powershell
 docker compose --profile test run --build --rm api-test
 docker compose --profile test stop db-test
 ```
 
-Run Python and frontend checks from the project root:
+Lint, format and type checks:
 
 ```powershell
-Push-Location apps/api
-uv sync --locked
-uv run --no-sync ruff check .
-uv run --no-sync ruff format --check .
-uv run --no-sync pytest -q
-Pop-Location
-Push-Location apps/web
-npm.cmd ci
-npm.cmd run lint
-npm.cmd run typecheck
-npm.cmd run build
-Pop-Location
+Push-Location apps/api; uv sync --locked; uv run --no-sync ruff check .; uv run --no-sync ruff format --check .; Pop-Location
+Push-Location apps/web; npm ci; npm run lint; npm run typecheck; npm run build; Pop-Location
 ```
 
-Set `TEST_DATABASE_URL` to an isolated Postgres database and run `uv run --no-sync pytest -q --require-postgres` to require the integration suite on a native install. Plain pytest skips those tests when the variable is unset.
+Browser checks use Playwright. Install it with `npm install --no-save playwright` and `npx playwright install chromium`, or point `PLAYWRIGHT_MODULE` at an existing installation. Set `DEMO_URL` when the app is not on http://localhost:3000.
 
-The browser scripts use Playwright. Run `npm.cmd install --no-save --no-package-lock playwright` and `npx.cmd playwright install chromium` from the root, or set `PLAYWRIGHT_MODULE` to an existing installation and `CHROME_PATH` to a Chrome binary.
+- `node tests/browser.cjs` runs the two-profile workflow against the running stack: order creation, the 409 conflict review, the photo, completion and the PDF download.
+- `node tests/browser.cjs --fixtures` checks the desk at 360 px with fixture responses. It needs the web app running, either the Compose stack or `npm run dev` in `apps/web`.
+- `node demo-before/verify.cjs` shows the original bug in two independent contexts. Start `python demo-before/serve.py` first.
 
-- `node demo-before/verify.cjs` checks the initial version in two independent contexts. Start the initial server first.
-- `node tests/browser.cjs --fixtures` checks list, creation, detail, and validation at 360 px with fixture responses. Start Next.js with `npm.cmd run dev -- --hostname 127.0.0.1` in `apps/web` or run the Compose stack.
-- `node tests/browser.cjs` checks the corrected API in two independent contexts, including the version conflict and reception download. Start and seed the Compose stack first. The script creates a new fictitious order and leaves order #1042 ready for the recording.
-
-## Approved design verification
-
-The production Next.js build and ESLint passed on Windows. Chromium exercised the compiled order list, intake form, field validation and service record at 360 px with API fixtures. The workbench image, start and completion actions, and completed report link were checked at 360 and 1440 px. The PDF text and pagination test passed with the English report labels.
-
-The redesign session could not reach the Docker Engine named pipe. The two-profile PostgreSQL workflow and live PDF download still need a run against the rebuilt containers. The previous Docker run reported by the owner had 12 passing API tests.
-
-## Initial implementation verification record
-
-Work began on December 5, 2026 at 07:39 São Paulo time. The initial two-profile check ran before implementing shared persistence. The mobile and PDF reviews ran at approximately 07:51 São Paulo time. The walkthrough timings are cue points for a future recording.
-
-The template dependencies were installed from the local npm and uv caches. Python used the bundled ReportLab, Pillow, and pypdf runtime. The Next.js production build and lint passed. Pytest reported 8 passed and 4 skipped without Postgres. The gitleaks hook was installed locally. `pre-commit install-hooks` could not fetch its dependencies over the restricted network.
-
-`docker compose --profile test config --quiet` accepted the Compose file. `docker compose up --build -d --wait` could not connect to the Docker Engine named pipe. `docker desktop start --timeout 20` timed out. The native migration command also timed out connecting to Postgres on port 5432. The corrected workflow and Postgres integration suite require a running engine or a reachable Postgres instance.
-
-| ID | Observed result |
-| --- | --- |
-| A1 | Pending. The empty database, repeat seed, and numbering tests require Postgres. |
-| A2 | Automated partial. FastAPI identifies the blank issue. Chromium showed the field error and retained input with fixture responses. Real creation and detail navigation remain pending. |
-| A3 | Automated partial. Two independent Chromium contexts reproduced the initial divergence. The corrected two-profile run is pending. |
-| A4 | Automated partial. FastAPI returned 422 for the incomplete test. State rejection and unchanged saved fields require Postgres. |
-| A5 | Pending. The competing transactions test requires Postgres. |
-| A6 | Automated partial. JPEG and PNG passed validation. Invalid bytes returned 415 and an oversized image returned 413. Persistence, replacement, and reception retrieval require Postgres. |
-| A7 | Automated and visual partial. Text extraction verified the order number, print test, accents, and São Paulo time. Both rendered pages were inspected. HTTP gating and reception download remain pending. |
-| A8 | Pending. Restart, volume retention, and rejection after completion require the Compose stack. |
-| A9 | Automated and visually checked with fixtures. Chromium traversed the three screens at 360 px, with controls and validation messages accessible without horizontal scrolling. |
+The CI workflow in `.github/workflows/ci.yml` runs the API and web checks on every pull request.
 
 ## License
 
-[MIT](LICENSE).
+[MIT](LICENSE)
