@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
-import { ApiError, statusLabels, type Status } from "../lib/orders";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { ApiError, fetchReport, roleLabels, statusLabels, type Role, type Status } from "../lib/orders";
+import { useSession } from "./session-context";
 
 export function StatusBadge({ status }: { status: Status }) {
   return <span className="status" data-s={statusLabels[status]}>{statusLabels[status]}</span>;
@@ -14,6 +15,87 @@ export function Notice({ error, children }: { error?: Error | null; children?: R
     );
   }
   return children ? <div className="notice success" role="status">{children}</div> : null;
+}
+
+export function ReportDownload({
+  href,
+  number,
+  onSessionExpired,
+}: { href: string; number: number; onSessionExpired: () => void }) {
+  const request = useRef<AbortController | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<Error | null>(null);
+
+  useEffect(() => () => request.current?.abort(), []);
+
+  async function download(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    if (request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setPending(true);
+    setError(null);
+    try {
+      const report = await fetchReport(href, controller.signal);
+      if (controller.signal.aborted) return;
+      const blobUrl = URL.createObjectURL(report);
+      const link = document.createElement("a");
+      link.href = blobUrl;
+      link.download = `service-order-${number}.pdf`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+    } catch (caught) {
+      if (controller.signal.aborted) return;
+      if (caught instanceof ApiError && caught.status === 401) {
+        onSessionExpired();
+      } else {
+        setError(caught as Error);
+      }
+    } finally {
+      request.current = null;
+      if (!controller.signal.aborted) setPending(false);
+    }
+  }
+
+  return (
+    <>
+      <a className="button primary" href={href} aria-busy={pending} aria-disabled={pending || undefined} onClick={download}>
+        Download report (PDF)
+      </a>
+      {error && <div className="download-feedback"><Notice error={error} /></div>}
+    </>
+  );
+}
+
+export function ResumeDeskSession({
+  role,
+  children,
+  onResumed,
+}: { role: Role; children: ReactNode; onResumed: () => void }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const { authError, pendingRole, selectRole } = useSession();
+
+  useEffect(() => {
+    heading.current?.focus();
+  }, []);
+
+  async function resume() {
+    if (await selectRole(role)) onResumed();
+  }
+
+  return (
+    <section className="access-plate" aria-labelledby="expired-session-title">
+      <h1 id="expired-session-title" ref={heading} tabIndex={-1}>Session expired</h1>
+      <p className="access-copy">{children}</p>
+      <Notice error={authError} />
+      <button className="primary" type="button" disabled={pendingRole !== null} aria-busy={pendingRole === role} onClick={resume}>
+        {pendingRole ? "Resuming…" : `Resume as ${roleLabels[role]}`}
+      </button>
+    </section>
+  );
 }
 
 export function fieldError(error: Error | null, name: string) {

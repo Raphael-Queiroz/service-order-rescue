@@ -1,19 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import type { Role } from "../lib/orders";
 import { Notice } from "./order-ui";
 import { useSession } from "./session-context";
 
-export function DeskRolePlate({ onSelected }: { onSelected?: (role: Role) => void }) {
-  const { pendingRole, authError, selectRole } = useSession();
-
-  async function enter(role: Role) {
-    const ok = await selectRole(role);
-    if (ok && onSelected) {
-      onSelected(role);
-    }
-  }
+export function DeskRolePlate() {
+  const { pendingRole, authError, enterDesk } = useSession();
 
   return (
     <section className="entry-plate" aria-labelledby="desk-role-heading">
@@ -39,7 +31,8 @@ export function DeskRolePlate({ onSelected }: { onSelected?: (role: Role) => voi
           <button
             type="button"
             disabled={pendingRole !== null}
-            onClick={() => void enter("reception")}
+            aria-busy={pendingRole === "reception"}
+            onClick={() => void enterDesk("reception")}
           >
             {pendingRole === "reception" ? "Entering…" : "Enter as Reception"}
           </button>
@@ -57,7 +50,8 @@ export function DeskRolePlate({ onSelected }: { onSelected?: (role: Role) => voi
             type="button"
             className="primary"
             disabled={pendingRole !== null}
-            onClick={() => void enter("technician")}
+            aria-busy={pendingRole === "technician"}
+            onClick={() => void enterDesk("technician")}
           >
             {pendingRole === "technician" ? "Entering…" : "Enter as Technician"}
           </button>

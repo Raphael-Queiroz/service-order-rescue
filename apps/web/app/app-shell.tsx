@@ -2,13 +2,21 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { roleLabels } from "../lib/orders";
+import { Notice } from "./order-ui";
 import { useSession } from "./session-context";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { role, pendingRole, clearRole } = useSession();
+  const [switchError, setSwitchError] = useState<Error | null>(null);
+
+  async function switchRole() {
+    if (pendingRole !== null) return;
+    setSwitchError(null);
+    setSwitchError(await clearRole());
+  }
 
   if (pathname === "/before" || pathname?.startsWith("/before/")) {
     return <>{children}</>;
@@ -53,8 +61,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <button
                   type="button"
                   className="link-button"
-                  disabled={pendingRole !== null}
-                  onClick={() => void clearRole()}
+                  aria-disabled={pendingRole !== null || undefined}
+                  aria-busy={pendingRole === "logout"}
+                  onClick={switchRole}
                 >
                   Switch role
                 </button>
@@ -62,6 +71,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             )}
           </div>
         </div>
+        {role && switchError && (
+          <div className="header-feedback">
+            <Notice error={switchError} />
+          </div>
+        )}
       </header>
       <main id="main">{children}</main>
       <footer>

@@ -15,9 +15,9 @@ export default function LoginPage() {
     }
   }, [ready, role, router]);
 
-  if (!ready) {
+  if (!ready || role) {
     return <p className="empty" role="status">Loading desk…</p>;
   }
 
-  return <DeskRolePlate onSelected={() => router.push("/")} />;
+  return <DeskRolePlate />;
 }

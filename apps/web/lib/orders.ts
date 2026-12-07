@@ -75,6 +75,18 @@ export async function request<T>(path: string, options?: RequestInit): Promise<T
   return parseResponse<T>(response, "Could not access the order. Try again.");
 }
 
+export async function fetchReport(url: string, signal: AbortSignal): Promise<Blob> {
+  const response = await fetch(url, { cache: "no-store", signal });
+  if (!response.ok) {
+    return parseResponse<never>(response, "Could not access the order. Try again.");
+  }
+  const report = await response.blob();
+  if (report.type !== "application/pdf" || !report.size) {
+    throw new ApiError("Could not access the order. Try again.", response.status);
+  }
+  return report;
+}
+
 export async function listOrders(
   params: { status?: Status | ""; limit?: number; offset?: number } = {},
   signal?: AbortSignal,

@@ -43,8 +43,16 @@ async function fits(page, ...controls) {
   }
 }
 
+async function expectFocus(page, label) {
+  await page.waitForFunction(
+    (text) => document.activeElement?.textContent?.trim() === text,
+    label,
+  );
+}
+
 async function setupFixtureRoutes(context) {
   let activeRole = null;
+  let expireIntake = false;
   await context.route(/\/api\/(?:auth|orders)(?:[/?]|$)/, async (route) => {
     const url = new URL(route.request().url());
     const endpoint = url.pathname;
@@ -62,6 +70,11 @@ async function setupFixtureRoutes(context) {
       activeRole = null;
       return route.fulfill({ json: { role: null } });
     }
+    if (expireIntake && endpoint === "/api/orders" && method === "POST") {
+      expireIntake = false;
+      activeRole = null;
+      return route.fulfill({ status: 401, json: { message: "A demo session is required." } });
+    }
     if (endpoint.endsWith("/complete") || (endpoint === "/api/orders" && method === "POST")) {
       return route.fulfill({
         status: 422,
@@ -78,6 +91,46 @@ async function setupFixtureRoutes(context) {
       json: endpoint === "/api/orders" ? [fixtureOrder] : fixtureOrder,
     });
   });
+  return () => { expireIntake = true; };
+}
+
+async function verifyReportSessionRecovery(context) {
+  const completedOrder = {
+    ...fixtureOrder,
+    status: "completed",
+    completed_at: fixtureOrder.updated_at,
+    work_performed: service,
+    print_test_done: true,
+    test_result: result,
+    version: 3,
+  };
+
+  for (const query of ["", "?report=html"]) {
+    const page = await context.newPage();
+    try {
+      let downloads = 0;
+      await page.route("**/api/orders/1042", (route) => route.fulfill({ json: completedOrder }));
+      await page.route("**/api/orders/1042/report.pdf", (route) => {
+        downloads += 1;
+        if (downloads === 1) {
+          return route.fulfill({ status: 401, json: { message: "A demo session is required." } });
+        }
+        return route.fulfill({ contentType: "application/pdf", body: "%PDF-1.7\n" });
+      });
+
+      await page.goto(base + "/orders/1042" + query);
+      const download = page.getByRole("link", { name: "Download report (PDF)" });
+      await download.press("Enter");
+      await expectFocus(page, "Session expired");
+      await page.getByRole("button", { name: "Resume as Reception" }).press("Enter");
+      const [file] = await Promise.all([page.waitForEvent("download"), download.press("Enter")]);
+      assert.equal(file.suggestedFilename(), "service-order-1042.pdf");
+      assert.equal(await file.failure(), null);
+      assert.equal(downloads, 2);
+    } finally {
+      await page.close();
+    }
+  }
 }
 
 async function verifyBeforeRoute(browser) {
@@ -126,8 +179,9 @@ async function run(browser, useFixtures) {
     viewport: { width: 360, height: 800 },
   });
 
+  let expireNextIntake;
   if (useFixtures) {
-    await setupFixtureRoutes(receptionContext);
+    expireNextIntake = await setupFixtureRoutes(receptionContext);
     await setupFixtureRoutes(technicianContext);
   }
 
@@ -143,12 +197,36 @@ async function run(browser, useFixtures) {
   await fits(reception, enterReception, enterTechnician);
 
   // 2. Sign in as Reception and check 360 px header, list, and /orders/new validation.
-  await enterReception.click();
+  await enterReception.press("Enter");
+  await expectFocus(reception, "Service orders");
   const row = reception.getByRole("link", { name: /#1042/ });
   await row.waitFor();
   const newOrderLink = reception.getByRole("main").getByRole("link", { name: "New order" });
   const switchRoleBtn = reception.getByRole("banner").getByRole("button", { name: "Switch role" });
   await fits(reception, switchRoleBtn, row, newOrderLink);
+
+  if (useFixtures) {
+    const inProgressFilter = reception.getByRole("button", { name: "In progress", exact: true });
+    await inProgressFilter.click();
+    await row.click();
+    await reception.getByRole("heading", { name: "Laser printer" }).waitFor();
+    await reception.getByRole("link", { name: "← Service orders" }).click();
+    await inProgressFilter.waitFor();
+    assert.equal(await inProgressFilter.getAttribute("aria-pressed"), "true");
+    await reception.getByRole("button", { name: "All", exact: true }).click();
+
+    const missing = await receptionContext.newPage();
+    await missing.route("**/api/orders/909090", (route) =>
+      route.fulfill({ status: 404, json: { message: "Service order not found." } }),
+    );
+    await missing.goto(base + "/orders/909090");
+    await expectFocus(missing, "Order #909090 not found");
+    assert.equal(await missing.getByRole("button", { name: "Try again" }).count(), 0);
+    await missing.getByRole("link", { name: "Back to service orders" }).press("Enter");
+    await missing.getByRole("heading", { name: "Service orders" }).waitFor();
+    await missing.close();
+    await verifyReportSessionRecovery(receptionContext);
+  }
 
   if (process.env.SCREENSHOT_PATH) {
     await reception.screenshot({ path: process.env.SCREENSHOT_PATH + "-list.png", fullPage: true });
@@ -161,12 +239,25 @@ async function run(browser, useFixtures) {
   const create = reception.getByRole("button", { name: "Create order" });
   await customer.fill("Horizon Stationery");
   await equipment.fill("Laser printer");
+  if (expireNextIntake) {
+    const draft = "Draft intake kept after session expiry";
+    await issue.fill(draft);
+    expireNextIntake();
+    await create.press("Enter");
+    await reception.getByRole("heading", { name: "Session expired" }).waitFor();
+    await reception.getByRole("button", { name: "Resume as Reception" }).click();
+    await issue.waitFor();
+    assert.equal(await customer.inputValue(), "Horizon Stationery");
+    assert.equal(await equipment.inputValue(), "Laser printer");
+    assert.equal(await issue.inputValue(), draft);
+  }
   await issue.fill("   ");
-  await create.click();
+  await create.press("Enter");
   const blankAlert = reception.getByRole("alert").filter({ hasText: "Check the highlighted fields." });
   await blankAlert.waitFor();
   assert.equal(await issue.getAttribute("aria-invalid"), "true", await blankAlert.innerText());
   assert.equal(await customer.inputValue(), "Horizon Stationery");
+  await reception.waitForFunction(() => document.activeElement?.id === "reported_issue");
   await fits(reception, customer, equipment, issue, create, blankAlert);
 
   if (process.env.SCREENSHOT_PATH) {
@@ -218,7 +309,8 @@ async function run(browser, useFixtures) {
     await techInput.fill(customTechnician);
     const startButton = technician.getByRole("button", { name: "Start service" });
     await fits(technician, techInput, startButton);
-    await startButton.click();
+    await startButton.press("Enter");
+    await expectFocus(technician, "Service record");
     await technician.getByText("In progress", { exact: true }).waitFor();
     await technician.getByRole("definition").filter({ hasText: customTechnician }).waitFor();
 
@@ -243,6 +335,11 @@ async function run(browser, useFixtures) {
   await technician.getByText("Confirm that the verification test was completed.").waitFor();
   assert.equal(await work.inputValue(), service);
   await fits(technician, work, testResult, checklist, save, complete, testAlert);
+  if (useFixtures) {
+    await save.press("Enter");
+    await technician.getByText("Progress saved.", { exact: true }).waitFor();
+    await expectFocus(technician, "Save progress");
+  }
   console.log(
     "360 px layout, role guards, /before, and validation passed" +
       (useFixtures ? " using API fixtures." : " using the live API."),
@@ -259,17 +356,35 @@ async function run(browser, useFixtures) {
     await staleTechnician.getByLabel("Work performed").waitFor();
 
     // Save progress and attach a photo in the primary Technician tab (advancing version).
-    await save.click();
+    await save.press("Enter");
     await technician.getByText("Progress saved.").waitFor();
+    await expectFocus(technician, "Save progress");
 
     await technician.locator("#photo").setInputFiles({
       name: "bench-check.png",
       mimeType: "image/png",
       buffer: samplePng,
     });
+    await technician.getByRole("button", { name: "Attach photo before closing" }).waitFor();
+    assert.equal(await complete.count(), 0);
+    await technician.getByRole("button", { name: "Complete without saving this photo" }).waitFor();
     await technician.getByRole("button", { name: "Save photo" }).click();
     await technician.getByText("Photo saved.").waitFor();
-    await technician.locator(".preview-image").waitFor();
+    const preview = technician.locator(".preview-image");
+    await technician.waitForFunction(() => document.querySelector(".preview-image")?.naturalWidth > 0);
+    const photoUrl = await preview.getAttribute("src");
+    const photoRequests = [];
+    technician.on("request", (request) => {
+      if (request.method() === "GET" && new URL(request.url()).pathname.endsWith("/photo")) {
+        photoRequests.push(request.url());
+      }
+    });
+    const revisedService = service + ".";
+    await work.fill(revisedService);
+    await save.click();
+    await technician.getByText("Progress saved.").waitFor();
+    assert.equal(await preview.getAttribute("src"), photoUrl);
+    assert.equal(photoRequests.length, 0);
 
     // Stale Technician tab attempts an edit -> 409 conflict + Reload order recovery.
     await staleTechnician.getByLabel("Work performed").fill("Concurrent stale edit");
@@ -278,19 +393,27 @@ async function run(browser, useFixtures) {
     const reloadBtn = staleTechnician.getByRole("button", { name: "Reload order" });
     await fits(staleTechnician, reloadBtn);
     await reloadBtn.click();
+    const orderNumber = new URL(orderUrl).pathname.split("/").at(-1);
+    await staleTechnician.getByRole("heading", { name: `Review changes to order #${orderNumber}` }).waitFor();
+    await staleTechnician.getByText("Concurrent stale edit", { exact: true }).waitFor();
+    await staleTechnician.getByText(revisedService, { exact: true }).waitFor();
+    await staleTechnician.getByRole("button", { name: "Keep my changes" }).click();
     await staleTechnician.waitForFunction(
       (expected) => {
         const el = document.querySelector("#work_performed");
         return Boolean(el && el.value === expected);
       },
-      service,
+      "Concurrent stale edit",
     );
     await staleTechnician.close();
 
     // Technician completes the order after verification test.
     await checklist.check();
     await testResult.fill(result);
-    await complete.click();
+    await complete.press("Enter");
+    await expectFocus(technician, "Service report");
+    assert.equal(await preview.getAttribute("src"), photoUrl);
+    assert.equal(photoRequests.length, 0);
     await technician.getByText("Completed", { exact: true }).waitFor();
     await technician
       .getByText("Order completed. Final PDF report download is restricted to Reception.")
@@ -306,6 +429,10 @@ async function run(browser, useFixtures) {
     await reception.getByText("Completed", { exact: true }).waitFor();
     await reception.getByRole("definition").filter({ hasText: result }).waitFor();
     await reception.locator(".preview-image").waitFor();
+    await reception.getByRole("link", { name: "Read accessible report (HTML)" }).click();
+    await reception.getByRole("heading", { name: `Service report #${orderNumber}` }).waitFor();
+    await reception.getByRole("definition").filter({ hasText: result }).waitFor();
+    await reception.getByRole("img", { name: new RegExp(`Attached service photo.*#${orderNumber}`) }).waitFor();
 
     const [download] = await Promise.all([
       reception.waitForEvent("download"),

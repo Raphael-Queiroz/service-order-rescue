@@ -6,9 +6,8 @@
   --hover: #e8ece8;
   --ink: #212523;
   --secondary: #505a55;
-  --dark: #4c534f;
   --line: #c5cac6;
-  --border-input: #9ca6a0;
+  --border-input: #7a877e;
   --border-btn: #8e9891;
   --orange: #ff7944;
   --orange-hover: #ff8f62;
@@ -39,6 +38,7 @@ header {
 }
 
 .top,
+.header-feedback,
 main,
 footer {
   width: min(1200px, calc(100% - 80px));
@@ -374,6 +374,11 @@ textarea {
   padding: 10px 12px;
 }
 
+::placeholder {
+  color: var(--secondary);
+  opacity: 1;
+}
+
 textarea {
   display: block;
   resize: vertical;
@@ -451,6 +456,20 @@ button:hover,
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.actions > .download-feedback {
+  flex: 0 0 100%;
+}
+
+button.inline-action {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
 }
 
 .notice {
@@ -563,8 +582,10 @@ button:hover,
 
 .preview-image {
   display: block;
-  max-width: 100%;
-  max-height: 200px;
+  box-sizing: border-box;
+  width: min(100%, 480px);
+  height: 200px;
+  object-fit: scale-down;
   margin-top: 8px;
   border: 1px solid var(--line);
   background: var(--sheet);
@@ -580,6 +601,33 @@ button:hover,
 
 .report dd {
   white-space: pre-wrap;
+}
+
+.recovery-plate {
+  overflow-wrap: anywhere;
+}
+
+.review-fields,
+.report-record {
+  width: 100%;
+}
+
+.review-field {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+
+.review-field h2 {
+  margin-bottom: 12px;
+  font-size: 18px;
+  letter-spacing: 0;
+}
+
+.pending-photo {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
 }
 
 footer {
@@ -706,6 +754,7 @@ footer {
 
 .filters button {
   border: 0;
+  /* impeccable-disable-next-line border-accent-on-rounded -- This underline marks the selected square filter. */
   border-bottom: 3px solid transparent;
   border-radius: 0;
   padding-inline: 2px;
@@ -857,9 +906,15 @@ fieldset {
   border: 0;
 }
 
-button:disabled {
+button:disabled,
+button[aria-disabled="true"] {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+:is(button, .button)[aria-busy="true"] {
+  opacity: 0.55;
+  cursor: progress;
 }
 
 @media (max-width: 960px) {
@@ -872,6 +927,7 @@ button:disabled {
 
 @media (max-width: 740px) {
   .top,
+  .header-feedback,
   main,
   footer {
     width: calc(100% - 32px);
@@ -886,6 +942,13 @@ button:disabled {
   .top[data-authenticated="true"] .brand {
     flex: 1 0 100%;
     min-height: 34px;
+    position: relative;
+  }
+
+  .top[data-authenticated="true"] .brand::after {
+    content: "";
+    position: absolute;
+    inset: -6px 0 -4px;
   }
 
   .top[data-authenticated="true"] .before-link {
@@ -1099,6 +1162,13 @@ button:disabled {
 
   .filters button {
     font-size: 13px;
+    position: relative;
+  }
+
+  .filters button::after {
+    content: "";
+    position: absolute;
+    inset: 0 -5px;
   }
 
   .list-head {
@@ -1159,7 +1229,7 @@ button:disabled {
   }
 
   .preview-image {
-    max-height: 240px;
+    height: 240px;
     break-inside: avoid;
   }
 

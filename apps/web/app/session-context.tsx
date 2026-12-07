@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { getSession, loginAs, logoutSession, type Role } from "../lib/orders";
 
 type SessionContextValue = {
@@ -8,8 +8,10 @@ type SessionContextValue = {
   ready: boolean;
   pendingRole: Role | "logout" | null;
   authError: Error | null;
+  enterDesk: (role: Role) => Promise<void>;
+  focusDeskHeading: (heading: HTMLHeadingElement | null) => void;
   selectRole: (role: Role) => Promise<boolean>;
-  clearRole: () => Promise<void>;
+  clearRole: () => Promise<Error | null>;
   handleUnauthorized: () => void;
 };
 
@@ -20,11 +22,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [pendingRole, setPendingRole] = useState<Role | "logout" | null>(null);
   const [authError, setAuthError] = useState<Error | null>(null);
+  const deskEntryFocus = useRef(false);
 
   useEffect(() => {
+    if (ready) return;
     const controller = new AbortController();
     getSession(controller.signal)
       .then((currentRole) => {
+        if (controller.signal.aborted) return;
         setRole(currentRole);
         setReady(true);
       })
@@ -35,7 +40,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         }
       });
     return () => controller.abort();
-  }, []);
+  }, [ready]);
 
   const selectRole = useCallback(async (nextRole: Role) => {
     setPendingRole(nextRole);
@@ -53,14 +58,27 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const enterDesk = useCallback(async (nextRole: Role) => {
+    deskEntryFocus.current = true;
+    if (!(await selectRole(nextRole))) deskEntryFocus.current = false;
+  }, [selectRole]);
+
+  const focusDeskHeading = useCallback((heading: HTMLHeadingElement | null) => {
+    if (heading && deskEntryFocus.current) {
+      deskEntryFocus.current = false;
+      heading.focus();
+    }
+  }, []);
+
   const clearRole = useCallback(async () => {
     setPendingRole("logout");
     setAuthError(null);
     try {
       await logoutSession();
       setRole(null);
+      return null;
     } catch (error) {
-      setAuthError(error as Error);
+      return error as Error;
     } finally {
       setPendingRole(null);
     }
@@ -72,7 +90,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   return (
     <SessionContext.Provider
-      value={{ role, ready, pendingRole, authError, selectRole, clearRole, handleUnauthorized }}
+      value={{ role, ready, pendingRole, authError, enterDesk, focusDeskHeading, selectRole, clearRole, handleUnauthorized }}
     >
       {children}
     </SessionContext.Provider>

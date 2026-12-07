@@ -30,19 +30,56 @@ type Results = {
   error: Error | null;
 };
 
+type ListPosition = { status: Status | ""; offset: number };
+const firstPage: ListPosition = { status: "", offset: 0 };
+
+function listPositionKey(role: Role) {
+  return "ipe-workshop:order-list:" + role;
+}
+
+function readListPosition(role: Role): ListPosition {
+  try {
+    const saved: Partial<ListPosition> | null = JSON.parse(
+      sessionStorage.getItem(listPositionKey(role)) ?? "null",
+    );
+    if (saved && filters.some(([status]) => status === saved.status)) {
+      const { offset = 0, status = "" } = saved;
+      if (Number.isSafeInteger(offset) && offset >= 0 && offset % PAGE_LIMIT === 0) {
+        return { status, offset };
+      }
+    }
+  } catch {
+    // The list can work without browser storage.
+  }
+  return firstPage;
+}
+
 function OrdersList({ role }: { role: Role }) {
-  const { handleUnauthorized } = useSession();
-  const [status, setStatus] = useState<Status | "">("");
-  const [offset, setOffset] = useState(0);
+  const { focusDeskHeading, handleUnauthorized } = useSession();
+  const [{ status, offset }, setPosition] = useState(() => readListPosition(role));
   const [reloadCount, setReloadCount] = useState(0);
   const [results, setResults] = useState<Results | null>(null);
 
   const queryKey = `${role}:${status}:${offset}:${reloadCount}`;
 
   useEffect(() => {
+    try {
+      sessionStorage.setItem(listPositionKey(role), JSON.stringify({ status, offset }));
+    } catch {
+      // Storage is optional for the current list view.
+    }
+  }, [offset, role, status]);
+
+  useEffect(() => {
     const controller = new AbortController();
     listOrders({ status, limit: PAGE_LIMIT, offset }, controller.signal)
       .then((page) => {
+        if (controller.signal.aborted) return;
+        if (offset > 0 && offset >= page.total) {
+          const lastOffset = Math.floor(Math.max(0, page.total - 1) / PAGE_LIMIT) * PAGE_LIMIT;
+          setPosition({ status, offset: lastOffset });
+          return;
+        }
         setResults({ key: queryKey, page, error: null });
       })
       .catch((error: Error) => {
@@ -63,14 +100,13 @@ function OrdersList({ role }: { role: Role }) {
   const current = results?.key === queryKey ? results : null;
 
   function chooseFilter(nextStatus: Status | "") {
-    setStatus(nextStatus);
-    setOffset(0);
+    setPosition({ status: nextStatus, offset: 0 });
   }
 
   return (
     <>
       <div className="list-head">
-        <h1>Service orders</h1>
+        <h1 ref={focusDeskHeading} tabIndex={-1}>Service orders</h1>
         {role === "reception" ? (
           <Link className="button primary" href="/orders/new">
             New order
@@ -142,14 +178,14 @@ function OrdersList({ role }: { role: Role }) {
                   <button
                     type="button"
                     disabled={offset === 0}
-                    onClick={() => setOffset(Math.max(0, offset - PAGE_LIMIT))}
+                    onClick={() => setPosition({ status, offset: Math.max(0, offset - PAGE_LIMIT) })}
                   >
                     Previous
                   </button>
                   <button
                     type="button"
                     disabled={offset + PAGE_LIMIT >= current.page.total}
-                    onClick={() => setOffset(offset + PAGE_LIMIT)}
+                    onClick={() => setPosition({ status, offset: offset + PAGE_LIMIT })}
                   >
                     Next
                   </button>
@@ -174,5 +210,5 @@ export default function HomePage() {
     return <DeskRolePlate />;
   }
 
-  return <OrdersList role={role} />;
+  return <OrdersList key={role} role={role} />;
 }
