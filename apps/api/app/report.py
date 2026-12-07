@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 from datetime import datetime
 from functools import partial
 from io import BytesIO
@@ -11,6 +12,7 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.pdfdoc import PDFArray, PDFDictionary, PDFName, PDFString
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.platypus import Image, KeepTogether, Paragraph, SimpleDocTemplate, Table
@@ -63,7 +65,101 @@ CAPTION = ParagraphStyle(
 )
 
 
-def photo_block(data: bytes, frame_width: float) -> KeepTogether:
+class TaggedReportCanvas(Canvas):
+    """Keep ReportLab's layout and associate the drawn content with PDF structure elements."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        catalog = self._doc.Catalog
+        catalog.Lang = PDFString("en")
+        catalog.MarkInfo = PDFDictionary({"Marked": "true"})
+        self.setViewerPreference("DisplayDocTitle", "true")
+        self.structure = catalog.StructTreeRoot = PDFDictionary({"Type": PDFName("StructTreeRoot")})
+        root_ref = self._doc.Reference(self.structure)
+        self.document = PDFDictionary(
+            {"Type": PDFName("StructElem"), "S": PDFName("Document"), "P": root_ref}
+        )
+        self.document_ref = self._doc.Reference(self.document)
+        self.elements = {}
+        self.page_parents = []
+        self.parent_tree = []
+
+    @contextmanager
+    def marked_content(self, role, key, alt=None):
+        if key not in self.elements:
+            element = PDFDictionary(
+                {"Type": PDFName("StructElem"), "S": PDFName(role), "P": self.document_ref}
+            )
+            if alt:
+                element["Alt"] = PDFString(alt)
+            self.elements[key] = (self._doc.Reference(element), element, [])
+        reference, _, content = self.elements[key]
+        mcid = len(self.page_parents)
+        self.page_parents.append(reference)
+        content.append(
+            PDFDictionary({"Type": PDFName("MCR"), "Pg": self._doc.thisPageRef(), "MCID": mcid})
+        )
+        self.addLiteral(f"/{role} <</MCID {mcid}>> BDC")
+        try:
+            yield
+        finally:
+            self.addLiteral("EMC")
+
+    def showPage(self):
+        super().showPage()
+        if self.page_parents:
+            page = self._doc.Pages.pages[-1]
+            # The pinned ReportLab page serializer only writes keys declared on the page.
+            page.__NoDefault__ = (*page.__NoDefault__, "StructParents")
+            page.StructParents = len(self.parent_tree) // 2
+            self.parent_tree.extend((page.StructParents, PDFArray(self.page_parents)))
+            self.page_parents.clear()
+
+    def save(self):
+        if not self.pageHasData():
+            self.showPage()
+        children = []
+        for reference, element, content in self.elements.values():
+            element["K"] = PDFArray(content)
+            children.append(reference)
+        self.document["K"] = PDFArray(children)
+        self.structure["K"] = PDFArray([self.document_ref])
+        self.structure["ParentTree"] = self._doc.Reference(
+            PDFDictionary({"Nums": PDFArray(self.parent_tree)})
+        )
+        self.structure["ParentTreeNextKey"] = len(self.parent_tree) // 2
+        super().save()
+
+
+class TaggedParagraph(Paragraph):
+    def __init__(self, *args, role="P", **kwargs):
+        super().__init__(*args, **kwargs)
+        self.role = role
+        self.structure_key = object()
+
+    def split(self, availWidth, availHeight):
+        fragments = super().split(availWidth, availHeight)
+        for fragment in fragments:
+            fragment.role = self.role
+            fragment.structure_key = self.structure_key
+        return fragments
+
+    def draw(self):
+        with self.canv.marked_content(self.role, self.structure_key):
+            super().draw()
+
+
+class TaggedPhotoFrame(Table):
+    def __init__(self, *args, alt, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.alt = alt
+
+    def draw(self):
+        with self.canv.marked_content("Figure", self, alt=self.alt):
+            super().draw()
+
+
+def photo_block(data: bytes, frame_width: float, alt: str) -> KeepTogether:
     stream = BytesIO(data)
     with PillowImage.open(stream) as original:
         width, height = original.size
@@ -72,8 +168,9 @@ def photo_block(data: bytes, frame_width: float) -> KeepTogether:
     stream.seek(0)
     photo = Image(stream, width=width * scale, height=height * scale)
     cell = (0, 0)
-    frame = Table(
+    frame = TaggedPhotoFrame(
         [[photo]],
+        alt=alt,
         colWidths=[photo.drawWidth + 8],
         hAlign="LEFT",
         style=[
@@ -85,9 +182,9 @@ def photo_block(data: bytes, frame_width: float) -> KeepTogether:
     )
     return KeepTogether(
         [
-            Paragraph("Order photo", PHOTO_LABEL),
+            TaggedParagraph("Order photo", PHOTO_LABEL, role="H2"),
             frame,
-            Paragraph("Photo attached during bench service.", CAPTION),
+            TaggedParagraph("Photo attached during bench service.", CAPTION),
         ]
     )
 
@@ -116,6 +213,7 @@ def make_report(order: dict) -> bytes:
 
     def page_frame(canvas, _doc):
         canvas.saveState()
+        canvas.addLiteral("/Artifact BMC")
         width, height = A4
         canvas.setFillColor(GRAPHITE)
         canvas.rect(0, height - 54, width, 54, fill=1, stroke=0)
@@ -132,11 +230,12 @@ def make_report(order: dict) -> bytes:
         canvas.setFont("Vera", 9)
         canvas.drawString(MARGIN, 30, "Fictional records  |  São Paulo time")
         canvas.drawRightString(width - MARGIN, 30, f"Page {canvas.getPageNumber()}")
+        canvas.addLiteral("EMC")
         canvas.restoreState()
 
     story = [
-        Paragraph(f"Service report #{number}", TITLE),
-        Paragraph("Service completed", INTRO),
+        TaggedParagraph(f"Service report #{number}", TITLE, role="H1"),
+        TaggedParagraph("Service completed", INTRO),
     ]
     fields = [
         ("Customer", order["customer_name"]),
@@ -149,14 +248,20 @@ def make_report(order: dict) -> bytes:
         ("Closed", format_datetime(order["completed_at"])),
     ]
     for label, value in fields:
-        story.extend([Paragraph(label, LABEL), Paragraph(format_paragraph(value), BODY)])
+        story.extend(
+            [
+                TaggedParagraph(label, LABEL, role="H2"),
+                TaggedParagraph(format_paragraph(value), BODY),
+            ]
+        )
     if photo := order.get("photo_bytes"):
         # SimpleDocTemplate uses a frame with 6 pt of padding on each side.
-        story.append(photo_block(photo, doc.width - 12))
+        alt = f"Attached service photo for {order['equipment']}, order #{number}"
+        story.append(photo_block(photo, doc.width - 12, alt))
     doc.build(
         story,
         onFirstPage=page_frame,
         onLaterPages=page_frame,
-        canvasmaker=partial(Canvas, initialFontName="Vera"),
+        canvasmaker=partial(TaggedReportCanvas, initialFontName="Vera", pdfVersion=(1, 7)),
     )
     return output.getvalue()

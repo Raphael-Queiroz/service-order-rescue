@@ -225,3 +225,38 @@ def test_report_wraps_and_preserves_utf8_accents(photo_size):
         assert width / height == pytest.approx(photo_size[0] / photo_size[1], rel=0.00001)
     if destination := os.environ.get("REPORT_SAMPLE_PATH"):
         Path(destination).write_bytes(report)
+
+
+def test_report_tags_headings_and_attached_photo():
+    date = datetime(2026, 12, 5, 12, 30, tzinfo=UTC)
+    photo = BytesIO()
+    Image.new("RGB", (120, 80), "green").save(photo, format="PNG")
+    report = make_report(
+        {
+            "number": 1077,
+            "customer_name": "Horizon Stationery",
+            "equipment": "Oscilloscope",
+            "reported_issue": "The signal trace drops out.",
+            "work_performed": "Replaced the input connector.",
+            "test_result": "The trace stayed stable during verification.",
+            "technician_name": "Rafael Nunes",
+            "created_at": date,
+            "completed_at": date,
+            "photo_bytes": photo.getvalue(),
+        }
+    )
+
+    pdf = PdfReader(BytesIO(report), strict=True)
+    root = pdf.root_object
+    assert root["/Lang"] == "en"
+    assert root["/MarkInfo"]["/Marked"].value is True
+    (document_ref,) = root["/StructTreeRoot"]["/K"]
+    document = document_ref.get_object()
+    assert document["/S"] == "/Document"
+    elements = [ref.get_object() for ref in document["/K"]]
+    assert [element["/S"] for element in elements[:4]] == ["/H1", "/P", "/H2", "/P"]
+    (figure,) = [element for element in elements if element["/S"] == "/Figure"]
+    assert figure["/Alt"] == "Attached service photo for Oscilloscope, order #1077"
+    (photo_page,) = [page for page in pdf.pages if list(page.images)]
+    (photo_content,) = figure["/K"]
+    assert photo_content.raw_get("/Pg") == photo_page.indirect_reference
