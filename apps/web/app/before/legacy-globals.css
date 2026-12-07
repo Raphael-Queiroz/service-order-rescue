@@ -1,0 +1,245 @@
+/* Styles of the original service desk, kept only for the /before route.
+ * Every rule is scoped to the /before wrapper with :where(), which adds no specificity. */
+:where([data-before-shell]) {
+  color-scheme: light;
+  --ice: #eff1f0;
+  --sheet: #fafbf9;
+  --recess: #e4e8e5;
+  --hover: #e8ece8;
+  --ink: #212523;
+  --secondary: #505a55;
+  --line: #c5cac6;
+  --border-input: #7a877e;
+  --border-btn: #8e9891;
+  --orange: #ff7944;
+  --orange-hover: #ff8f62;
+  --status-open: #85928e;
+  --status-progress: #d65d29;
+  --status-done: #39744d;
+  --focus: #385e75;
+  --success: #334e42;
+  --error: #8c301b;
+  --sans: "Arial", Helvetica, sans-serif;
+  --data: "Consolas", "Courier New", monospace;
+}
+
+:where([data-before-shell]) * {
+  box-sizing: border-box;
+}
+
+:where([data-before-shell]) {
+  margin: 0;
+  background: var(--ice);
+  color: var(--ink);
+  font: 16px/1.45 var(--sans);
+}
+
+:where([data-before-shell]) header {
+  background: var(--sheet);
+  border-bottom: 1px solid var(--line);
+}
+
+:where([data-before-shell]) main,
+:where([data-before-shell]) footer {
+  width: min(1200px, calc(100% - 80px));
+  margin: auto;
+}
+
+:where([data-before-shell]) a {
+  color: inherit;
+  text-underline-offset: 4px;
+}
+
+:where([data-before-shell]) nav {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+:where([data-before-shell]) nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+:where([data-before-shell]) nav a[aria-current="page"] {
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+:where([data-before-shell]) nav a:hover {
+  text-decoration: underline;
+}
+
+:where([data-before-shell]) main {
+  min-height: calc(100vh - 136px);
+  padding-block: 18px 40px;
+}
+
+:where([data-before-shell]) h1,
+:where([data-before-shell]) h2,
+:where([data-before-shell]) h3,
+:where([data-before-shell]) p,
+:where([data-before-shell]) dl,
+:where([data-before-shell]) dd,
+:where([data-before-shell]) figure {
+  margin: 0;
+}
+
+:where([data-before-shell]) h1,
+:where([data-before-shell]) h2 {
+  line-height: 1;
+  letter-spacing: -0.055em;
+  font-weight: 700;
+}
+
+:where([data-before-shell]) h1 {
+  font-size: clamp(44px, 5.3vw, 75px);
+  overflow-wrap: anywhere;
+}
+
+:where([data-before-shell]) h2 {
+  font-size: clamp(23px, 2.2vw, 31px);
+}
+
+:where([data-before-shell]) dt,
+:where([data-before-shell]) small,
+:where([data-before-shell]) figcaption {
+  font: 13px/1.4 var(--sans);
+  color: var(--secondary);
+}
+
+:where([data-before-shell]) dd {
+  overflow-wrap: anywhere;
+}
+
+:where([data-before-shell]) input:not([type]),
+:where([data-before-shell]) input[type="text"],
+:where([data-before-shell]) textarea {
+  width: 100%;
+  min-height: 44px;
+  font: inherit;
+  color: inherit;
+  background: var(--sheet);
+  border: 1px solid var(--border-input);
+  border-radius: 2px;
+  padding: 10px 12px;
+}
+
+:where([data-before-shell]) ::placeholder {
+  color: var(--secondary);
+  opacity: 1;
+}
+
+:where([data-before-shell]) textarea {
+  display: block;
+  resize: vertical;
+  min-height: 68px;
+}
+
+:where([data-before-shell]) button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 9px 15px;
+  border-radius: 3px;
+  border: 1px solid var(--border-btn);
+  color: var(--ink);
+  background: transparent;
+  cursor: pointer;
+  font: 600 14px/1.3 var(--sans);
+  text-decoration: none;
+}
+
+:where([data-before-shell]) button:hover {
+  text-decoration: underline;
+}
+
+:where([data-before-shell]) :focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+:where([data-before-shell]) [aria-invalid="true"] {
+  border-color: var(--error);
+}
+
+:where([data-before-shell]) footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  border-top: 1px solid var(--line);
+  min-height: 70px;
+  color: var(--secondary);
+  font-size: 13px;
+}
+
+:where([data-before-shell]) time {
+  font: 14px/1.3 var(--data);
+  font-variant-numeric: tabular-nums;
+}
+
+:where([data-before-shell]) fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+:where([data-before-shell]) button:disabled,
+:where([data-before-shell]) button[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+:where([data-before-shell]) button[aria-busy="true"] {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+@media (max-width: 740px) {
+  :where([data-before-shell]) main,
+:where([data-before-shell]) footer {
+    width: calc(100% - 32px);
+  }
+
+  :where([data-before-shell]) nav {
+    gap: 12px;
+  }
+
+  :where([data-before-shell]) nav a {
+    font-size: 13px;
+  }
+
+  :where([data-before-shell]) main {
+    padding-top: 10px;
+  }
+
+  :where([data-before-shell]) footer {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    padding-block: 14px;
+    min-height: 0;
+  }
+}
+
+@media print {
+  :where([data-before-shell]) header,
+:where([data-before-shell]) footer,
+:where([data-before-shell]) button {
+    display: none;
+  }
+
+  :where([data-before-shell]) main {
+    width: 100%;
+    padding: 0;
+  }
+
+  :where([data-before-shell]) {
+    background: white;
+  }
+}
