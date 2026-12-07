@@ -209,7 +209,8 @@ button:hover,
 }
 
 :focus-visible,
-.file:focus-within {
+.file:focus-within,
+.entry-error:focus {
   outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
@@ -461,8 +462,12 @@ footer {
   color: var(--secondary);
 }
 
-.entry-plate > .notice {
+.entry-plate > .entry-error {
   margin: 12px clamp(20px, 2.6vw, 34px) 0;
+}
+
+.entry-error .notice {
+  margin: 0;
 }
 
 .role-grid {
