@@ -11,7 +11,7 @@ flowchart LR
 
     subgraph Edge["Public demo only"]
         CF["Cloudflare<br/>Full (Strict) TLS"]
-        CD["Caddy on the VPS<br/>orders.raphaelqueiroz.dev"]
+        CD["Caddy on the VPS<br/>repairworkshop.viewboxlabs.com"]
     end
 
     subgraph Compose["Docker Compose network"]
@@ -69,7 +69,7 @@ The repository cannot enforce these. Check each one when the demo is published.
 2. **Web traffic only through Cloudflare.** With `TRUST_PROXY=true`, the API reads the visitor's address from `CF-Connecting-IP`. Cloudflare overwrites that header, but a client that reaches Caddy directly can send any value and get a fresh rate-limit bucket on every request. Reject direct traffic in Caddy, with the ranges published at https://www.cloudflare.com/ips/:
 
    ```caddy
-   orders.raphaelqueiroz.dev {
+   repairworkshop.viewboxlabs.com {
        @direct not remote_ip <Cloudflare IPv4 and IPv6 ranges>
        abort @direct
        encode gzip zstd
